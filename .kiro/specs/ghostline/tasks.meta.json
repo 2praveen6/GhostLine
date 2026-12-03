@@ -1,0 +1,249 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Define shared TypeScript interfaces (`src/types/index.ts`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156159682
+      },
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156170357
+      },
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156216809
+      }
+    ],
+    "2. Define Zod validation schemas (`src/schemas/index.ts`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156160071
+      },
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156170749
+      },
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156217196
+      }
+    ],
+    "4. Implement `multisourceBFS` (`src/engine/reachability.ts`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156160286
+      },
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156223480
+      }
+    ],
+    "5. Implement `computeReachability` (`src/engine/reachability.ts`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156160508
+      },
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156228963
+      }
+    ],
+    "8. Implement `applyFailures` (`src/engine/simulator.ts`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156160704
+      },
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156229290
+      }
+    ],
+    "9. Implement `computeSimulationResult` (`src/engine/simulator.ts`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156160922
+      },
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156229705
+      }
+    ],
+    "12. Implement `runStressTest` (`src/engine/stressTest.ts`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156161138
+      },
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156230162
+      }
+    ],
+    "15. Implement `computeRecoveryPlan` (`src/engine/recovery.ts`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156161303
+      },
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156230671
+      }
+    ],
+    "18. Implement `computeTreeMetrics` (`src/engine/metrics.ts`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156161459
+      },
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156230953
+      }
+    ],
+    "21. Implement `treeStore` (`src/store/treeStore.ts`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156161614
+      }
+    ],
+    "22. Implement `simulationStore` (`src/store/simulationStore.ts`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156161766
+      }
+    ],
+    "23. Implement `scenarioStore` (`src/store/scenarioStore.ts`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156161916
+      }
+    ],
+    "24. Implement `scenarioStorage` (`src/storage/scenarioStorage.ts`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156162064
+      }
+    ],
+    "25. Implement `jsonIO` (`src/storage/jsonIO.ts`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156162223
+      }
+    ],
+    "27. Implement built-in scenario factories (`src/scenarios/index.ts`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156162398
+      }
+    ],
+    "28. Implement `PersonNode` (`src/components/graph/PersonNode.tsx`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156162568
+      }
+    ],
+    "29. Implement `GraphCanvas` (`src/components/graph/GraphCanvas.tsx`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156162804
+      }
+    ],
+    "30. Implement `GraphToolbar` (`src/components/graph/GraphToolbar.tsx`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156162954
+      }
+    ],
+    "31. Implement `FailurePanel` (`src/components/simulation/FailurePanel.tsx`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156163140
+      }
+    ],
+    "32. Implement `StressTestPanel` (`src/components/simulation/StressTestPanel.tsx`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156163302
+      }
+    ],
+    "33. Implement `RecoveryPanel` (`src/components/simulation/RecoveryPanel.tsx`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156163478
+      }
+    ],
+    "34. Implement `MetricsDashboard` (`src/components/metrics/MetricsDashboard.tsx`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156163644
+      }
+    ],
+    "35. Implement `SourceSelector` (`src/components/common/SourceSelector.tsx`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156163832
+      }
+    ],
+    "36. Implement `NotificationToast` (`src/components/common/NotificationToast.tsx`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156163989
+      }
+    ],
+    "37. Implement `ScenarioManager` (`src/components/common/ScenarioManager.tsx`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156164189
+      }
+    ],
+    "38. Implement `EditorPage` layout (`src/pages/EditorPage.tsx`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156164570
+      }
+    ],
+    "39. Add keyboard navigation and ARIA attributes (`src/pages/EditorPage.tsx`, `src/components/graph/GraphToolbar.tsx`)": [
+      {
+        "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796156164766
+      }
+    ]
+  }
+}
