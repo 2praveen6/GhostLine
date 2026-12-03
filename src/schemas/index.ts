@@ -4,47 +4,35 @@ export const ChannelTypeSchema = z.enum(['Phone', 'SMS', 'Email', 'Radio'])
 
 export const PersonSchema = z.object({
   id: z.string().min(1),
-  label: z.string().min(1),
-  failed: z.boolean().default(false),
-  isSource: z.boolean().default(false),
-  position: z.object({ x: z.number(), y: z.number() }).default({ x: 0, y: 0 }),
+  name: z.string().min(1),
+  role: z.enum(['coordinator', 'member']),
+  available: z.boolean(),
+  position: z.object({ x: z.number(), y: z.number() }),
 })
 
-export const LinkSchema = z.object({
+export const ConnectionSchema = z.object({
   id: z.string().min(1),
-  source: z.string().min(1),
-  target: z.string().min(1),
+  from: z.string().min(1),
+  to: z.string().min(1),
   channel: ChannelTypeSchema,
-  failed: z.boolean().default(false),
-  isBackup: z.boolean().default(false),
+  isBackup: z.boolean(),
 })
 
-export const TelephoneTreeSchema = z.object({
+export const NetworkSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  persons: z.array(PersonSchema),
-  links: z.array(LinkSchema),
-  backupCandidateIds: z.array(z.string()).default([]),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  people: z.array(PersonSchema).max(100),
+  connections: z.array(ConnectionSchema).max(500),
 })
 
-export const FailureLogEntrySchema = z.object({
-  entityId: z.string().min(1),
-  entityType: z.enum(['person', 'link']),
-  timestamp: z.string().datetime(),
-})
-
-export const ScenarioSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1).max(100),
-  description: z.string().default(''),
-  tree: TelephoneTreeSchema,
-  savedAt: z.string().datetime(),
+export const FailureScenarioSchema = z.object({
+  unavailablePersonIds: z.array(z.string()),
+  failedChannels: z.array(ChannelTypeSchema),
+  failedConnectionIds: z.array(z.string()),
 })
 
 export type ValidatedChannelType = z.infer<typeof ChannelTypeSchema>
 export type ValidatedPerson = z.infer<typeof PersonSchema>
-export type ValidatedLink = z.infer<typeof LinkSchema>
-export type ValidatedTelephoneTree = z.infer<typeof TelephoneTreeSchema>
-export type ValidatedScenario = z.infer<typeof ScenarioSchema>
+export type ValidatedConnection = z.infer<typeof ConnectionSchema>
+export type ValidatedNetwork = z.infer<typeof NetworkSchema>
+export type ValidatedFailureScenario = z.infer<typeof FailureScenarioSchema>

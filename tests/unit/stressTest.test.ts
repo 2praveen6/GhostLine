@@ -1,212 +1,108 @@
-import { describe, it, expect } from 'vitest'
-import { runStressTest } from '@/engine/stressTest'
-import type { TelephoneTree, Person, Link } from '@/types'
+import { describe, expect, it } from 'vitest'
+import { rankCriticalMembers } from '@/engine/stressTest'
+import type { Connection, FailureScenario, Network, Person } from '@/types'
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function makePerson(id: string, label: string, opts: Partial<Person> = {}): Person {
-  return {
-    id,
-    label,
-    failed: false,
-    isSource: false,
-    position: { x: 0, y: 0 },
-    ...opts,
-  }
+const person = (id: string, role: Person['role'] = 'member'): Person => ({
+  id,
+  name: id,
+  role,
+  available: true,
+  position: { x: 0, y: 0 },
+})
+const edge = (from: string, to: string): Connection => ({
+  id: `${from}-${to}`,
+  from,
+  to,
+  channel: 'Phone',
+  isBackup: false,
+})
+const net = (people: Person[], connections: Connection[]): Network => ({
+  id: 'n',
+  name: 'n',
+  people,
+  connections,
+})
+const noFailures: FailureScenario = {
+  unavailablePersonIds: [],
+  failedChannels: [],
+  failedConnectionIds: [],
 }
 
-function makeLink(id: string, source: string, target: string, opts: Partial<Link> = {}): Link {
-  return {
-    id,
-    source,
-    target,
-    channel: 'Phone',
-    failed: false,
-    isBackup: false,
-    ...opts,
-  }
-}
-
-function makeTree(persons: Person[], links: Link[]): TelephoneTree {
-  return {
-    id: 'tree-1',
-    name: 'Test Tree',
-    persons,
-    links,
-    backupCandidateIds: [],
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  }
-}
-
-// ─── Tests ────────────────────────────────────────────────────────────────────
-
-describe('runStressTest — empty-eligible cases', () => {
-  it('returns [] when tree has no persons', () => {
-    const tree = makeTree([], [])
-    const result = runStressTest(tree, new Set())
-    expect(result).toEqual([])
+describe('rankCriticalMembers', () => {
+  it('returns [] for an empty network', () => {
+    expect(rankCriticalMembers(net([], []))).toEqual([])
   })
 
-  it('returns [] when only person is a source', () => {
-    const tree = makeTree([makePerson('p1', 'Alice')], [])
-    const result = runStressTest(tree, new Set(['p1']))
-    expect(result).toEqual([])
-  })
-
-  it('returns [] when only non-source persons are failed', () => {
-    const tree = makeTree(
-      [
-        makePerson('src', 'Source'),
-        makePerson('p1', 'Bob', { failed: true }),
-      ],
-      []
+  it('ranks A highest among members on line C->A->B->D', () => {
+    const n = net(
+      [person('C', 'coordinator'), person('A'), person('B'), person('D')],
+      [edge('C', 'A'), edge('A', 'B'), edge('B', 'D')],
     )
-    const result = runStressTest(tree, new Set(['src']))
-    expect(result).toEqual([])
+    const r = rankCriticalMembers(n)
+    const byId = Object.fromEntries(r.map((m) => [m.personId, m]))
+    expect(byId.A.newlyIsolated).toBe(2)
+    expect(byId.A.drop).toBe(1)
+    expect(byId.A.reachabilityWithout).toBe(0)
+    expect(byId.B.newlyIsolated).toBe(1)
+    expect(byId.D.newlyIsolated).toBe(0)
+    // the coordinator is also a candidate and isolates all three members
+    expect(r[0].personId).toBe('C')
+    expect(r[0].newlyIsolated).toBe(3)
+    expect(r[1].personId).toBe('A')
   })
-})
 
-describe('runStressTest — single eligible person', () => {
-  it('returns one entry when only one non-source non-failed person exists', () => {
-    // src → p1 (a linear chain: source can reach p1)
-    const tree = makeTree(
-      [makePerson('src', 'Source'), makePerson('p1', 'Bob')],
-      [makeLink('l1', 'src', 'p1')]
+  it('coordinator removal isolates everyone in a star', () => {
+    const n = net(
+      [person('C', 'coordinator'), person('A'), person('B'), person('D')],
+      [edge('C', 'A'), edge('C', 'B'), edge('C', 'D')],
     )
-    const result = runStressTest(tree, new Set(['src']))
-    expect(result).toHaveLength(1)
-    expect(result[0].personId).toBe('p1')
-    // baseline = 1.0 (src reaches p1), without p1 denominator = 0 → reachability = 1
-    // criticalityScore = 1 - 1 = 0
-    expect(result[0].criticalityScore).toBe(0)
-  })
-})
-
-describe('runStressTest — linear chain', () => {
-  // src → p1 → p2 → p3
-  // Removing p1 cuts off p2 and p3 → big drop
-  // Removing p2 cuts off p3 only → smaller drop
-  // Removing p3 → no drop
-
-  function linearTree() {
-    const persons = [
-      makePerson('src', 'Source'),
-      makePerson('p1', 'P1'),
-      makePerson('p2', 'P2'),
-      makePerson('p3', 'P3'),
-    ]
-    const links = [
-      makeLink('l1', 'src', 'p1'),
-      makeLink('l2', 'p1', 'p2'),
-      makeLink('l3', 'p2', 'p3'),
-    ]
-    return makeTree(persons, links)
-  }
-
-  it('baseline reachability is 1.0 for a fully connected chain', () => {
-    // This isn't directly exposed but we can verify via result scores
-    const tree = linearTree()
-    const results = runStressTest(tree, new Set(['src']))
-    // All criticality scores should be >= 0
-    for (const e of results) expect(e.criticalityScore).toBeGreaterThanOrEqual(0)
+    const r = rankCriticalMembers(n)
+    expect(r[0].personId).toBe('C')
+    expect(r[0].newlyIsolated).toBe(3)
+    expect(r[0].drop).toBe(1)
+    expect(r[0].reachabilityWithout).toBe(0)
+    expect(r.slice(1).every((m) => m.newlyIsolated === 0)).toBe(true)
   })
 
-  it('p1 has higher criticality than p2, which has higher than p3', () => {
-    const tree = linearTree()
-    const results = runStressTest(tree, new Set(['src']))
-
-    const byId = Object.fromEntries(results.map((e) => [e.personId, e]))
-    expect(byId['p1'].criticalityScore).toBeGreaterThan(byId['p2'].criticalityScore)
-    expect(byId['p2'].criticalityScore).toBeGreaterThan(byId['p3'].criticalityScore)
-  })
-
-  it('returns results sorted descending by criticalityScore', () => {
-    const tree = linearTree()
-    const results = runStressTest(tree, new Set(['src']))
-    for (let i = 1; i < results.length; i++) {
-      expect(results[i - 1].criticalityScore).toBeGreaterThanOrEqual(results[i].criticalityScore)
-    }
-  })
-})
-
-describe('runStressTest — tie-breaking', () => {
-  it('breaks equal-score ties by personId ascending lexicographically', () => {
-    // star: src → pA, src → pB, src → pC (all independent leaves)
-    // removing any leaf doesn't change reachability of others → equal scores
-    const tree = makeTree(
-      [
-        makePerson('src', 'Source'),
-        makePerson('pC', 'C'),
-        makePerson('pA', 'A'),
-        makePerson('pB', 'B'),
-      ],
-      [
-        makeLink('l1', 'src', 'pA'),
-        makeLink('l2', 'src', 'pB'),
-        makeLink('l3', 'src', 'pC'),
-      ]
+  it('redundant cycle has no single point of failure', () => {
+    const n = net(
+      [person('C1', 'coordinator'), person('C2', 'coordinator'), person('A'), person('B')],
+      [edge('C1', 'A'), edge('C1', 'B'), edge('C2', 'A'), edge('C2', 'B')],
     )
-    const results = runStressTest(tree, new Set(['src']))
-    // All scores equal → sorted by id ascending: pA, pB, pC
-    expect(results.map((e) => e.personId)).toEqual(['pA', 'pB', 'pC'])
+    const r = rankCriticalMembers(n)
+    expect(r).toHaveLength(4)
+    expect(r.every((m) => m.newlyIsolated === 0 && m.drop === 0)).toBe(true)
   })
-})
 
-describe('runStressTest — does not mutate the original tree', () => {
-  it('leaves the original tree unchanged after running', () => {
-    const persons = [
-      makePerson('src', 'Source'),
-      makePerson('p1', 'P1'),
-      makePerson('p2', 'P2'),
-    ]
-    const links = [makeLink('l1', 'src', 'p1'), makeLink('l2', 'p1', 'p2')]
-    const tree = makeTree(persons, links)
-    const failedBefore = tree.persons.map((p) => p.failed)
-
-    runStressTest(tree, new Set(['src']))
-
-    const failedAfter = tree.persons.map((p) => p.failed)
-    expect(failedAfter).toEqual(failedBefore)
-  })
-})
-
-describe('runStressTest — correctness properties spot checks', () => {
-  it('CP-4A: every criticality score is >= 0', () => {
-    const tree = makeTree(
-      [
-        makePerson('src', 'Source'),
-        makePerson('p1', 'P1'),
-        makePerson('p2', 'P2'),
-        makePerson('p3', 'P3'),
-      ],
-      [
-        makeLink('l1', 'src', 'p1'),
-        makeLink('l2', 'p1', 'p2'),
-        makeLink('l3', 'src', 'p3'),
-      ]
+  it('excludes people already unavailable', () => {
+    const n = net(
+      [person('C', 'coordinator'), person('A'), person('B')],
+      [edge('C', 'A'), edge('C', 'B')],
     )
-    const results = runStressTest(tree, new Set(['src']))
-    for (const e of results) {
-      expect(e.criticalityScore).toBeGreaterThanOrEqual(0)
-    }
+    const r = rankCriticalMembers(n, { ...noFailures, unavailablePersonIds: ['A'] })
+    expect(r.map((m) => m.personId)).not.toContain('A')
+    expect(r).toHaveLength(2)
   })
 
-  it('CP-4B: no score exceeds baseline reachability (1.0 for fully connected)', () => {
-    const tree = makeTree(
-      [
-        makePerson('src', 'Source'),
-        makePerson('p1', 'P1'),
-        makePerson('p2', 'P2'),
-      ],
-      [
-        makeLink('l1', 'src', 'p1'),
-        makeLink('l2', 'src', 'p2'),
-      ]
+  it('breaks ties by personId ascending', () => {
+    const n = net(
+      [person('C', 'coordinator'), person('Z'), person('B'), person('M')],
+      [edge('C', 'Z'), edge('C', 'B'), edge('C', 'M')],
     )
-    const results = runStressTest(tree, new Set(['src']))
-    for (const e of results) {
-      expect(e.criticalityScore).toBeLessThanOrEqual(1)
-    }
+    const r = rankCriticalMembers(n)
+    expect(r.map((m) => m.personId)).toEqual(['C', 'B', 'M', 'Z'])
+  })
+
+  it('does not mutate inputs', () => {
+    const n = net(
+      [person('C', 'coordinator'), person('A'), person('B')],
+      [edge('C', 'A'), edge('A', 'B')],
+    )
+    const f: FailureScenario = { ...noFailures, unavailablePersonIds: ['B'] }
+    const nBefore = JSON.stringify(n)
+    const fBefore = JSON.stringify(f)
+    rankCriticalMembers(n, f)
+    expect(JSON.stringify(n)).toBe(nBefore)
+    expect(JSON.stringify(f)).toBe(fBefore)
   })
 })

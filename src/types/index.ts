@@ -1,99 +1,74 @@
-// ─── Channel ──────────────────────────────────────────────────────────────────
+// ─── Core domain ──────────────────────────────────────────────────────────────
 
 export type ChannelType = 'Phone' | 'SMS' | 'Email' | 'Radio'
 
-// ─── Core graph primitives ────────────────────────────────────────────────────
-
 export interface Person {
   id: string
-  label: string
-  failed: boolean
-  isSource: boolean
+  name: string
+  role: 'coordinator' | 'member'
+  available: boolean
   position: { x: number; y: number }
 }
 
-export interface Link {
+/** Directed connection from -> to. */
+export interface Connection {
   id: string
-  source: string        // Person id
-  target: string        // Person id
+  from: string
+  to: string
   channel: ChannelType
-  failed: boolean
   isBackup: boolean
 }
 
-export interface TelephoneTree {
+export interface Network {
   id: string
   name: string
-  persons: Person[]
-  links: Link[]
-  backupCandidateIds: string[]
-  createdAt: string   // ISO-8601
-  updatedAt: string   // ISO-8601
+  people: Person[]
+  connections: Connection[]
 }
 
-// ─── Scenarios ────────────────────────────────────────────────────────────────
+export interface FailureScenario {
+  unavailablePersonIds: string[]
+  failedChannels: ChannelType[]
+  failedConnectionIds: string[]
+}
 
-export interface Scenario {
+// ─── Validation ───────────────────────────────────────────────────────────────
+
+export interface ValidationIssue {
+  code:
+    | 'DUPLICATE_PERSON_ID'
+    | 'DUPLICATE_CONNECTION_ID'
+    | 'MISSING_ENDPOINT'
+    | 'SELF_LOOP'
+    | 'DUPLICATE_EDGE'
+  message: string
   id: string
-  name: string
-  description: string
-  tree: TelephoneTree
-  savedAt: string     // ISO-8601
 }
 
-// ─── Simulation ───────────────────────────────────────────────────────────────
-
-export interface FailureLogEntry {
-  entityId: string
-  entityType: 'person' | 'link'
-  timestamp: string   // ISO-8601
+export interface ValidationResult {
+  valid: boolean
+  issues: ValidationIssue[]
 }
 
-export interface SimulationResult {
-  reachable: Set<string>
+// ─── Reachability ─────────────────────────────────────────────────────────────
+
+export interface ReachabilityResult {
+  sources: string[]
+  reached: string[]
   isolated: string[]
-  componentCount: number
-  connectivity: number
-  failureLog: FailureLogEntry[]
-  metrics: TreeMetrics
+  depth: Record<string, number>
+  eligibleCount: number
+  reachedCount: number
+  /** Fraction in [0, 1]; null means N/A (no eligible people). */
+  reachability: number | null
 }
 
-export interface Failures {
-  personIds: string[]
-  linkIds: string[]
-  channels: ChannelType[]
-}
-
-// ─── Metrics ─────────────────────────────────────────────────────────────────
-
-export interface TreeMetrics {
-  reachability: number
-  personCount: number
-  linkCount: number
-  componentCount: number
-  isolatedCount: number
-  resilienceScore: number
-}
-
-// ─── Stress test ─────────────────────────────────────────────────────────────
-
-export interface StressTestEntry {
+export interface CriticalMember {
   personId: string
-  label: string
-  criticalityScore: number
-}
-
-// ─── Recovery ────────────────────────────────────────────────────────────────
-
-export interface RecoveryStep {
-  linkId: string
-  marginalGain: number
-}
-
-export interface RecoveryPlan {
-  steps: RecoveryStep[]
-  projectedReachability: number
-  reason: string | null
+  name: string
+  reachabilityWithout: number | null
+  drop: number
+  newlyIsolated: number
 }
 
 // ─── Notifications ────────────────────────────────────────────────────────────

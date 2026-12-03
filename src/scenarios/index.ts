@@ -1,73 +1,117 @@
-import type { Graph } from '@/types'
-import { v4 as uuidv4 } from 'uuid'
+import type { ChannelType, Connection, Network, Person } from '@/types'
 
-// ─── Helper ───────────────────────────────────────────────────────────────────
+// Deterministic, fictional sample networks. No randomness, dates or uuids.
 
-function node(label: string) {
-  return { id: uuidv4(), label, meta: {}, failed: false }
-}
+type Edge = [from: number, to: number, channel: ChannelType, isBackup?: boolean]
 
-function edge(source: string, target: string, latency = 1, bandwidth = 1000) {
-  return { id: uuidv4(), source, target, latency, bandwidth, failed: false }
-}
+const MEMBER_LABELS = ['Teacher', 'Parent', 'Staff'] as const
 
-// ─── Star topology ────────────────────────────────────────────────────────────
+const pid = (n: number): string => `p${String(n).padStart(2, '0')}`
 
-export function starTopology(leafCount = 5): Graph {
-  const hub = node('Hub')
-  const leaves = Array.from({ length: leafCount }, (_, i) => node(`Leaf-${i + 1}`))
-  const edges = leaves.map((l) => edge(hub.id, l.id))
-  return { nodes: [hub, ...leaves], edges }
-}
-
-// ─── Ring topology ────────────────────────────────────────────────────────────
-
-export function ringTopology(size = 6): Graph {
-  const nodes = Array.from({ length: size }, (_, i) => node(`Node-${i + 1}`))
-  const edges = nodes.map((n, i) => edge(n.id, nodes[(i + 1) % size].id))
-  return { nodes, edges }
-}
-
-// ─── Mesh (fully-connected) ───────────────────────────────────────────────────
-
-export function meshTopology(size = 4): Graph {
-  const nodes = Array.from({ length: size }, (_, i) => node(`Node-${i + 1}`))
-  const edges = []
-  for (let i = 0; i < nodes.length; i++) {
-    for (let j = i + 1; j < nodes.length; j++) {
-      edges.push(edge(nodes[i].id, nodes[j].id))
-    }
+function buildNetwork(
+  id: string,
+  name: string,
+  count: number,
+  coordinators: number[],
+  edges: Edge[],
+): Network {
+  const people: Person[] = []
+  let coordSeq = 0
+  for (let n = 1; n <= count; n++) {
+    const isCoord = coordinators.includes(n)
+    const label = isCoord
+      ? `Coordinator ${++coordSeq}`
+      : `${MEMBER_LABELS[n % MEMBER_LABELS.length]} ${n}`
+    const i = n - 1
+    people.push({
+      id: pid(n),
+      name: label,
+      role: isCoord ? 'coordinator' : 'member',
+      available: true,
+      position: { x: (i % 8) * 160, y: Math.floor(i / 8) * 140 },
+    })
   }
-  return { nodes, edges }
+  const connections: Connection[] = edges.map(([from, to, channel, isBackup], i) => ({
+    id: `c${String(i + 1).padStart(3, '0')}`,
+    from: pid(from),
+    to: pid(to),
+    channel,
+    isBackup: isBackup === true,
+  }))
+  return { id, name, people, connections }
 }
 
-// ─── Tree topology ────────────────────────────────────────────────────────────
+/** 10 people, one coordinator, simple tree over Phone and SMS. */
+export function makeSmallSchool(): Network {
+  const tree: Array<[number, number]> = [
+    [1, 2], [1, 3], [2, 4], [2, 5], [3, 6], [3, 7], [4, 8], [5, 9], [6, 10],
+  ]
+  const edges: Edge[] = tree.map(([f, t], i) => [f, t, i % 2 === 0 ? 'Phone' : 'SMS'])
+  edges.push([7, 10, 'SMS', true], [8, 9, 'Phone', true])
+  return buildNetwork('small-school', 'Small School Phone Tree', 10, [1], edges)
+}
 
-export function treeTopology(depth = 3, branching = 2): Graph {
-  const nodes = [node('Root')]
-  const edges = []
+/** 20 people, two coordinators, two branches joined by a cross link. */
+export function makeCollegeDepartment(): Network {
+  const channels: ChannelType[] = ['Phone', 'SMS', 'Email']
+  const tree: Array<[number, number]> = [
+    // Branch A (coordinator p01)
+    [1, 3], [1, 4], [1, 5], [3, 6], [3, 7], [4, 8], [4, 9], [5, 10],
+    // Branch B (coordinator p02)
+    [2, 11], [2, 12], [2, 13], [11, 14], [11, 15], [12, 16], [12, 17],
+    [13, 18], [13, 19], [19, 20],
+  ]
+  const edges: Edge[] = tree.map(([f, t], i) => [f, t, channels[i % 3]])
+  edges.push([1, 2, 'Email']) // cross link
+  edges.push([7, 8, 'SMS', true], [16, 18, 'SMS', true], [10, 20, 'Email', true])
+  return buildNetwork('college-department', 'College Department Cascade', 20, [1, 2], edges)
+}
 
-  let current = 0
-  for (let d = 0; d < depth - 1; d++) {
-    const levelEnd = nodes.length
-    while (current < levelEnd) {
-      for (let b = 0; b < branching; b++) {
-        const child = node(`N-${nodes.length}`)
-        edges.push(edge(nodes[current].id, child.id))
-        nodes.push(child)
+/** 40 people, three coordinators, three clusters joined by bridge links. */
+export function makeDistrictNetwork(): Network {
+  const channels: ChannelType[] = ['Phone', 'SMS', 'Email']
+  const clusters: number[][] = [
+    Array.from({ length: 13 }, (_, i) => 1 + i), // p01-p13
+    Array.from({ length: 13 }, (_, i) => 14 + i), // p14-p26
+    Array.from({ length: 14 }, (_, i) => 27 + i), // p27-p40
+  ]
+  const edges: Edge[] = []
+  for (const ids of clusters) {
+    for (let k = 0; k < ids.length; k++) {
+      for (const child of [2 * k + 1, 2 * k + 2]) {
+        if (child < ids.length) edges.push([ids[k], ids[child], channels[k % 3]])
       }
-      current++
     }
   }
-
-  return { nodes, edges }
+  // Bridges: p05 and p20 are single points of failure for downstream clusters.
+  edges.push([5, 14, 'Radio'], [20, 27, 'Radio'])
+  // Backup candidates.
+  edges.push([9, 16, 'Radio', true], [22, 30, 'Radio', true], [40, 13, 'SMS', true])
+  return buildNetwork('district-mutual-aid', 'District Mutual Aid', 40, [1, 14, 27], edges)
 }
 
-// ─── Catalog ──────────────────────────────────────────────────────────────────
-
-export const BUILT_IN_SCENARIOS = [
-  { id: 'star-5', name: 'Star (5 leaves)', description: 'Single hub with 5 leaf nodes', factory: () => starTopology(5) },
-  { id: 'ring-6', name: 'Ring (6 nodes)', description: '6-node ring topology', factory: () => ringTopology(6) },
-  { id: 'mesh-4', name: 'Mesh (4 nodes)', description: 'Fully-connected mesh of 4 nodes', factory: () => meshTopology(4) },
-  { id: 'tree-3-2', name: 'Tree (depth 3, branching 2)', description: 'Binary tree of depth 3', factory: () => treeTopology(3, 2) },
+export const SAMPLE_SCENARIOS: ReadonlyArray<{
+  id: string
+  name: string
+  description: string
+  build: () => Network
+}> = [
+  {
+    id: 'small-school',
+    name: 'Small School Phone Tree',
+    description: '10 people, one coordinator, a simple phone and SMS tree.',
+    build: makeSmallSchool,
+  },
+  {
+    id: 'college-department',
+    name: 'College Department Cascade',
+    description: '20 people, two coordinators, two branches with a cross link.',
+    build: makeCollegeDepartment,
+  },
+  {
+    id: 'district-mutual-aid',
+    name: 'District Mutual Aid',
+    description: '40 people, three coordinators, clusters joined by radio bridges.',
+    build: makeDistrictNetwork,
+  },
 ]

@@ -1,260 +1,158 @@
 import { describe, it, expect } from 'vitest'
-import { multisourceBFS, computeReachability } from '@/engine/reachability'
-import type { TelephoneTree, Person, Link } from '@/types'
+import { multiSourceBFS, communicationDepth } from '@/engine/reachability'
+import type { ChannelType, Connection, Network, Person } from '@/types'
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function makePerson(id: string, failed = false, isSource = false): Person {
-  return { id, label: id, failed, isSource, position: { x: 0, y: 0 } }
-}
-
-function makeLink(id: string, source: string, target: string, failed = false): Link {
-  return { id, source, target, channel: 'Phone', failed, isBackup: false }
-}
-
-function makeTree(persons: Person[], links: Link[]): TelephoneTree {
-  return {
-    id: 'tree-1',
-    name: 'Test',
-    persons,
-    links,
-    backupCandidateIds: [],
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  }
-}
-
-// ─── multisourceBFS ───────────────────────────────────────────────────────────
-
-describe('multisourceBFS', () => {
-  it('returns empty set for empty tree', () => {
-    const tree = makeTree([], [])
-    const result = multisourceBFS(tree, new Set(['x']))
-    expect(result.size).toBe(0)
-  })
-
-  it('returns empty set when sources set is empty', () => {
-    const tree = makeTree([makePerson('A'), makePerson('B')], [makeLink('l1', 'A', 'B')])
-    const result = multisourceBFS(tree, new Set())
-    expect(result.size).toBe(0)
-  })
-
-  it('returns empty set when sources are all failed', () => {
-    const tree = makeTree(
-      [makePerson('A', true), makePerson('B')],
-      [makeLink('l1', 'A', 'B')]
-    )
-    const result = multisourceBFS(tree, new Set(['A']))
-    expect(result.size).toBe(0)
-  })
-
-  it('excludes sources from the returned set', () => {
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B')],
-      [makeLink('l1', 'A', 'B')]
-    )
-    const result = multisourceBFS(tree, new Set(['A']))
-    expect(result.has('A')).toBe(false)
-    expect(result.has('B')).toBe(true)
-  })
-
-  it('traverses directed links — does not traverse backwards', () => {
-    // A → B only; source is B, B cannot reach A through the directed edge
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B')],
-      [makeLink('l1', 'A', 'B')]
-    )
-    const result = multisourceBFS(tree, new Set(['B']))
-    expect(result.has('A')).toBe(false)
-    expect(result.size).toBe(0)
-  })
-
-  it('reaches all persons in a linear chain', () => {
-    // A → B → C → D
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B'), makePerson('C'), makePerson('D')],
-      [
-        makeLink('l1', 'A', 'B'),
-        makeLink('l2', 'B', 'C'),
-        makeLink('l3', 'C', 'D'),
-      ]
-    )
-    const result = multisourceBFS(tree, new Set(['A']))
-    expect(result).toEqual(new Set(['B', 'C', 'D']))
-  })
-
-  it('handles multi-source seeds', () => {
-    // A → B, C → D (two disconnected chains; seed both A and C)
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B'), makePerson('C'), makePerson('D')],
-      [makeLink('l1', 'A', 'B'), makeLink('l2', 'C', 'D')]
-    )
-    const result = multisourceBFS(tree, new Set(['A', 'C']))
-    expect(result).toEqual(new Set(['B', 'D']))
-  })
-
-  it('skips failed persons even if reachable via links', () => {
-    // A → B(failed) → C
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B', true), makePerson('C')],
-      [makeLink('l1', 'A', 'B'), makeLink('l2', 'B', 'C')]
-    )
-    const result = multisourceBFS(tree, new Set(['A']))
-    expect(result.has('B')).toBe(false)
-    expect(result.has('C')).toBe(false)
-  })
-
-  it('skips failed links', () => {
-    // A → B(failed link) → C
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B'), makePerson('C')],
-      [makeLink('l1', 'A', 'B', true), makeLink('l2', 'B', 'C')]
-    )
-    const result = multisourceBFS(tree, new Set(['A']))
-    expect(result.size).toBe(0)
-  })
-
-  it('visits each person exactly once (no duplicates)', () => {
-    // Diamond: A → B, A → C, B → D, C → D
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B'), makePerson('C'), makePerson('D')],
-      [
-        makeLink('l1', 'A', 'B'),
-        makeLink('l2', 'A', 'C'),
-        makeLink('l3', 'B', 'D'),
-        makeLink('l4', 'C', 'D'),
-      ]
-    )
-    const result = multisourceBFS(tree, new Set(['A']))
-    expect(result.size).toBe(3) // B, C, D — each exactly once
-    expect(result.has('D')).toBe(true)
-  })
-
-  it('handles fully-connected graph', () => {
-    // A → B, A → C, B → C (all reachable from A)
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B'), makePerson('C')],
-      [makeLink('l1', 'A', 'B'), makeLink('l2', 'A', 'C'), makeLink('l3', 'B', 'C')]
-    )
-    const result = multisourceBFS(tree, new Set(['A']))
-    expect(result).toEqual(new Set(['B', 'C']))
-  })
-
-  it('single-node graph with self as source returns empty set', () => {
-    const tree = makeTree([makePerson('A')], [])
-    const result = multisourceBFS(tree, new Set(['A']))
-    expect(result.size).toBe(0)
-  })
+const person = (id: string, role: Person['role'] = 'member', available = true): Person => ({
+  id,
+  name: id,
+  role,
+  available,
+  position: { x: 0, y: 0 },
+})
+const conn = (id: string, from: string, to: string, channel: ChannelType = 'Phone'): Connection => ({
+  id,
+  from,
+  to,
+  channel,
+  isBackup: false,
+})
+const net = (people: Person[], connections: Connection[]): Network => ({
+  id: 'n',
+  name: 'n',
+  people,
+  connections,
+})
+const failures = (f: Partial<{ p: string[]; ch: ChannelType[]; c: string[] }>) => ({
+  unavailablePersonIds: f.p ?? [],
+  failedChannels: f.ch ?? [],
+  failedConnectionIds: f.c ?? [],
 })
 
-// ─── computeReachability ──────────────────────────────────────────────────────
+const line = () =>
+  net(
+    [person('c', 'coordinator'), person('a'), person('b'), person('d')],
+    [conn('1', 'c', 'a'), conn('2', 'a', 'b'), conn('3', 'b', 'd')],
+  )
 
-describe('computeReachability', () => {
-  it('returns 0 when sources set is empty', () => {
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B')],
-      [makeLink('l1', 'A', 'B')]
+describe('multiSourceBFS', () => {
+  it('empty network yields N/A', () => {
+    const r = multiSourceBFS(net([], []))
+    expect(r.reachability).toBeNull()
+    expect(r.reached).toEqual([])
+    expect(communicationDepth(r)).toBeNull()
+  })
+
+  it('single coordinator with zero eligible is N/A, not 100%', () => {
+    const r = multiSourceBFS(net([person('c', 'coordinator')], []))
+    expect(r.sources).toEqual(['c'])
+    expect(r.eligibleCount).toBe(0)
+    expect(r.reachability).toBeNull()
+  })
+
+  it('line: reaches all with correct depths', () => {
+    const r = multiSourceBFS(line())
+    expect(r.reachability).toBe(1)
+    expect(r.depth).toEqual({ c: 0, a: 1, b: 2, d: 3 })
+    expect(communicationDepth(r)).toBe(3)
+  })
+
+  it('diamond: depth is shortest hop count', () => {
+    const n = net(
+      [person('s', 'coordinator'), person('a'), person('b'), person('t')],
+      [conn('1', 's', 'a'), conn('2', 's', 'b'), conn('3', 'a', 't'), conn('4', 'b', 't')],
     )
-    expect(computeReachability(tree, new Set())).toBe(0)
+    const r = multiSourceBFS(n)
+    expect(r.depth).toEqual({ s: 0, a: 1, b: 1, t: 2 })
+    expect(r.reached).toEqual(['a', 'b', 't'])
   })
 
-  it('returns 1 when all non-source persons are failed (zero denominator, sources non-empty)', () => {
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B', true)],
-      [makeLink('l1', 'A', 'B')]
+  it('handles cycles', () => {
+    const n = net(
+      [person('s', 'coordinator'), person('a'), person('b')],
+      [conn('1', 's', 'a'), conn('2', 'a', 'b'), conn('3', 'b', 'a')],
     )
-    expect(computeReachability(tree, new Set(['A']))).toBe(1)
+    const r = multiSourceBFS(n)
+    expect(r.reachability).toBe(1)
+    expect(r.depth.b).toBe(2)
   })
 
-  it('returns 1 when no non-source persons exist at all', () => {
-    const tree = makeTree([makePerson('A')], [])
-    expect(computeReachability(tree, new Set(['A']))).toBe(1)
-  })
-
-  it('returns 0 when source is designated but no links exist', () => {
-    const tree = makeTree([makePerson('A'), makePerson('B'), makePerson('C')], [])
-    expect(computeReachability(tree, new Set(['A']))).toBe(0)
-  })
-
-  it('returns 1.0 for fully-connected linear chain', () => {
-    // A → B → C → D; source = A
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B'), makePerson('C'), makePerson('D')],
-      [
-        makeLink('l1', 'A', 'B'),
-        makeLink('l2', 'B', 'C'),
-        makeLink('l3', 'C', 'D'),
-      ]
+  it('disconnected graph reports isolated members', () => {
+    const n = net(
+      [person('s', 'coordinator'), person('a'), person('x'), person('y')],
+      [conn('1', 's', 'a'), conn('2', 'x', 'y')],
     )
-    expect(computeReachability(tree, new Set(['A']))).toBe(1)
+    const r = multiSourceBFS(n)
+    expect(r.reached).toEqual(['a'])
+    expect(r.isolated).toEqual(['x', 'y'])
+    expect(r.reachability).toBeCloseTo(1 / 3)
   })
 
-  it('returns 0.5 when half the non-source persons are reachable', () => {
-    // A → B, A cannot reach C or D (no links to them)
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B'), makePerson('C')],
-      [makeLink('l1', 'A', 'B')]
+  it('no coordinators: nothing reached', () => {
+    const r = multiSourceBFS(net([person('a'), person('b')], [conn('1', 'a', 'b')]))
+    expect(r.sources).toEqual([])
+    expect(r.reached).toEqual([])
+    expect(r.isolated).toEqual(['a', 'b'])
+    expect(r.reachability).toBe(0)
+  })
+
+  it('unavailable coordinator is excluded as a source', () => {
+    const r = multiSourceBFS(line(), failures({ p: ['c'] }))
+    expect(r.sources).toEqual([])
+    expect(r.reached).toEqual([])
+    expect(r.isolated).toEqual(['a', 'b', 'd'])
+  })
+
+  it('second coordinator still serves when the first is unavailable', () => {
+    const n = net(
+      [person('c1', 'coordinator'), person('c2', 'coordinator'), person('a')],
+      [conn('1', 'c1', 'a'), conn('2', 'c2', 'a')],
     )
-    // non-source non-failed: B, C (2); reached: B (1) → 0.5
-    expect(computeReachability(tree, new Set(['A']))).toBe(0.5)
+    const r = multiSourceBFS(n, failures({ p: ['c1'] }))
+    expect(r.sources).toEqual(['c2'])
+    expect(r.reached).toEqual(['a'])
   })
 
-  it('rounds to 4 decimal places', () => {
-    // 1/3 ≈ 0.3333
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B'), makePerson('C'), makePerson('D')],
-      [makeLink('l1', 'A', 'B')]
+  it('unavailable relay blocks forwarding and is not eligible', () => {
+    const r = multiSourceBFS(line(), failures({ p: ['a'] }))
+    expect(r.reached).toEqual([])
+    expect(r.isolated).toEqual(['b', 'd'])
+    expect(r.eligibleCount).toBe(2)
+  })
+
+  it('person with available=false behaves as unavailable', () => {
+    const n = net(
+      [person('c', 'coordinator'), person('a', 'member', false), person('b')],
+      [conn('1', 'c', 'a'), conn('2', 'a', 'b')],
     )
-    // non-source non-failed: B, C, D (3); reached: B (1) → 1/3
-    const r = computeReachability(tree, new Set(['A']))
-    expect(r).toBe(0.3333)
+    const r = multiSourceBFS(n)
+    expect(r.reached).toEqual([])
+    expect(r.isolated).toEqual(['b'])
   })
 
-  it('returns value in [0, 1] range', () => {
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B'), makePerson('C')],
-      [makeLink('l1', 'A', 'B'), makeLink('l2', 'A', 'C')]
+  it('channel failure blocks that channel only', () => {
+    const n = net(
+      [person('c', 'coordinator'), person('a'), person('b')],
+      [conn('1', 'c', 'a', 'Phone'), conn('2', 'c', 'b', 'SMS')],
     )
-    const r = computeReachability(tree, new Set(['A']))
-    expect(r).toBeGreaterThanOrEqual(0)
-    expect(r).toBeLessThanOrEqual(1)
+    const r = multiSourceBFS(n, failures({ ch: ['Phone'] }))
+    expect(r.reached).toEqual(['b'])
+    expect(r.isolated).toEqual(['a'])
   })
 
-  it('returns 1 for empty tree with an arbitrary source (zero denominator guard)', () => {
-    // Empty tree: sources non-empty, denominator = 0 → vacuously 1 per R2.6
-    const tree = makeTree([], [])
-    expect(computeReachability(tree, new Set(['nonexistent']))).toBe(1)
+  it('connection failure blocks downstream members', () => {
+    const r = multiSourceBFS(line(), failures({ c: ['2'] }))
+    expect(r.reached).toEqual(['a'])
+    expect(r.isolated).toEqual(['b', 'd'])
   })
 
-  it('failed persons are excluded from denominator', () => {
-    // A → B, C is failed non-source
-    // denominator = 1 (only B; C is failed so excluded)
-    // numerator = 1 (B reached) → 1.0
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B'), makePerson('C', true)],
-      [makeLink('l1', 'A', 'B')]
-    )
-    expect(computeReachability(tree, new Set(['A']))).toBe(1)
+  it('does not follow edges backwards', () => {
+    const n = net([person('c', 'coordinator'), person('a')], [conn('1', 'a', 'c')])
+    expect(multiSourceBFS(n).reached).toEqual([])
   })
 
-  it('multi-source reaches union of their subtrees', () => {
-    // A → B, C → D (two independent chains; sources: A and C)
-    const tree = makeTree(
-      [makePerson('A'), makePerson('B'), makePerson('C'), makePerson('D')],
-      [makeLink('l1', 'A', 'B'), makeLink('l2', 'C', 'D')]
-    )
-    // non-source non-failed: B, D (2); reached: B, D (2) → 1.0
-    expect(computeReachability(tree, new Set(['A', 'C']))).toBe(1)
-  })
-
-  it('all-failed graph: denominator = 0 with non-empty sources → 1 (vacuously all reached)', () => {
-    // Both persons are failed. 'A' is in sources but is also failed.
-    // Denominator = non-source non-failed persons = 0 (B is failed).
-    // sources.size > 0 → denominator guard fires → return 1.
-    const tree = makeTree(
-      [makePerson('A', true), makePerson('B', true)],
-      [makeLink('l1', 'A', 'B')]
-    )
-    expect(computeReachability(tree, new Set(['A']))).toBe(1)
+  it('all eligible people unavailable → N/A', () => {
+    const r = multiSourceBFS(line(), failures({ p: ['a', 'b', 'd'] }))
+    expect(r.eligibleCount).toBe(0)
+    expect(r.reachability).toBeNull()
   })
 })

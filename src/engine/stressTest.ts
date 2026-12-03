@@ -1,65 +1,49 @@
-import type { TelephoneTree, StressTestEntry } from '@/types'
-import { computeReachability } from './reachability'
-
-// ─── Stress test ──────────────────────────────────────────────────────────────
+import type { CriticalMember, FailureScenario, Network } from '@/types'
+import { EMPTY_FAILURES, isPersonAvailable } from './failures'
+import { multiSourceBFS } from './reachability'
 
 /**
- * For each non-failed, non-Source person, simulate their removal from the tree
- * and measure the resulting Reachability drop.
- *
- * Algorithm:
- *   1. Compute baseline = computeReachability(tree, sources).
- *   2. For each eligible person p:
- *      a. Create a shallow-enough clone that marks only p as failed.
- *      b. Compute reachabilityWithout = computeReachability(clone, sources).
- *      c. criticalityScore = baseline − reachabilityWithout.
- *   3. Sort descending by criticalityScore; ties broken by personId ascending
- *      (lexicographic).
- *
- * Returns [] when no eligible persons exist (R4.4).
- * Runs against the TelephoneTree directly, not a SimulatedTree (R4.2).
- *
- * CP-4A: every score ≥ 0  (removing a person never raises reachability)
- * CP-4B: every score ≤ baseline  (drop cannot exceed the full reachability)
+ * Ranks every available person (coordinator or member) by the damage caused
+ * when that single person fails. Pure: does not mutate its arguments.
  */
-export function runStressTest(tree: TelephoneTree, sources: Set<string>): StressTestEntry[] {
-  // Eligible persons: non-failed and not in the source set
-  const eligible = tree.persons.filter(
-    (p) => !p.failed && !sources.has(p.id)
-  )
+export function rankCriticalMembers(
+  network: Network,
+  failures: FailureScenario = EMPTY_FAILURES,
+): CriticalMember[] {
+  const baseline = multiSourceBFS(network, failures)
+  const baselineReached = new Set(baseline.reached)
+  const candidates = network.people.filter((p) => isPersonAvailable(p, failures))
 
-  if (eligible.length === 0) return []
+  const ranked: CriticalMember[] = candidates.map((p) => {
+    const failuresWithout: FailureScenario = {
+      ...failures,
+      unavailablePersonIds: [...failures.unavailablePersonIds, p.id],
+    }
+    const result = multiSourceBFS(network, failuresWithout)
+    const reachedAfter = new Set(result.reached)
 
-  const baseline = computeReachability(tree, sources)
+    let newlyIsolated = 0
+    for (const id of baselineReached) {
+      if (id !== p.id && !reachedAfter.has(id)) newlyIsolated++
+    }
 
-  const entries: StressTestEntry[] = eligible.map((person) => {
-    // Clone only the persons array, marking this person as failed.
-    // Links, backupCandidateIds, and other top-level fields are shared by
-    // reference — engine functions treat them as read-only, so this is safe.
-    const clonedPersons = tree.persons.map((p) =>
-      p.id === person.id ? { ...p, failed: true } : p
-    )
-    const clone: TelephoneTree = { ...tree, persons: clonedPersons }
-
-    const reachabilityWithout = computeReachability(clone, sources)
-
-    // CP-4A: clamp to 0 to handle floating-point rounding artefacts
-    const criticalityScore = Math.max(0, baseline - reachabilityWithout)
+    const pWasEligible = p.role !== 'coordinator'
+    const denominator = baseline.eligibleCount - (pWasEligible ? 1 : 0)
+    const drop = denominator > 0 ? newlyIsolated / denominator : 0
 
     return {
-      personId: person.id,
-      label: person.label,
-      criticalityScore,
+      personId: p.id,
+      name: p.name,
+      reachabilityWithout: result.reachability,
+      drop,
+      newlyIsolated,
     }
   })
 
-  // Sort descending by score; ascending lexicographic tie-break on personId
-  entries.sort((a, b) => {
-    if (b.criticalityScore !== a.criticalityScore) {
-      return b.criticalityScore - a.criticalityScore
-    }
-    return a.personId < b.personId ? -1 : a.personId > b.personId ? 1 : 0
-  })
-
-  return entries
+  return ranked.sort(
+    (a, b) =>
+      b.newlyIsolated - a.newlyIsolated ||
+      b.drop - a.drop ||
+      (a.personId < b.personId ? -1 : a.personId > b.personId ? 1 : 0),
+  )
 }

@@ -1,90 +1,84 @@
 import { describe, it, expect } from 'vitest'
-import {
-  emptyGraph,
-  createNode,
-  removeNode,
-  createEdge,
-  removeEdge,
-  buildAdjacency,
-  bfsReachable,
-  connectedComponents,
-} from '@/engine/graph'
+import { buildAdjacency } from '@/engine/graph'
+import type { ChannelType, Connection, Network, Person } from '@/types'
 
-describe('emptyGraph', () => {
-  it('returns a graph with no nodes or edges', () => {
-    const g = emptyGraph()
-    expect(g.nodes).toHaveLength(0)
-    expect(g.edges).toHaveLength(0)
-  })
+const person = (id: string, role: Person['role'] = 'member', available = true): Person => ({
+  id,
+  name: id,
+  role,
+  available,
+  position: { x: 0, y: 0 },
 })
-
-describe('createNode', () => {
-  it('adds a node with a unique id', () => {
-    const g = createNode(emptyGraph(), { label: 'A' })
-    expect(g.nodes).toHaveLength(1)
-    expect(g.nodes[0].label).toBe('A')
-    expect(g.nodes[0].id).toBeTruthy()
-  })
-
-  it('does not mutate the original graph', () => {
-    const original = emptyGraph()
-    createNode(original)
-    expect(original.nodes).toHaveLength(0)
-  })
+const conn = (id: string, from: string, to: string, channel: ChannelType = 'Phone'): Connection => ({
+  id,
+  from,
+  to,
+  channel,
+  isBackup: false,
 })
-
-describe('removeNode', () => {
-  it('removes the node and its incident edges', () => {
-    let g = emptyGraph()
-    g = createNode(g, { label: 'A' })
-    g = createNode(g, { label: 'B' })
-    const [a, b] = g.nodes
-    g = createEdge(g, a.id, b.id)
-    g = removeNode(g, a.id)
-    expect(g.nodes).toHaveLength(1)
-    expect(g.edges).toHaveLength(0)
-  })
+const net = (people: Person[], connections: Connection[]): Network => ({
+  id: 'n',
+  name: 'n',
+  people,
+  connections,
+})
+const failures = (f: Partial<{ p: string[]; ch: ChannelType[]; c: string[] }>) => ({
+  unavailablePersonIds: f.p ?? [],
+  failedChannels: f.ch ?? [],
+  failedConnectionIds: f.c ?? [],
 })
 
 describe('buildAdjacency', () => {
-  it('excludes failed nodes and edges', () => {
-    let g = emptyGraph()
-    g = createNode(g, { label: 'A' })
-    g = createNode(g, { label: 'B' })
-    const [a, b] = g.nodes
-    g = createEdge(g, a.id, b.id)
-    // fail the edge
-    g = { ...g, edges: g.edges.map((e) => ({ ...e, failed: true })) }
-    const adj = buildAdjacency(g)
-    expect(adj.get(a.id)).toHaveLength(0)
+  it('returns empty map for empty network', () => {
+    expect(buildAdjacency(net([], [])).size).toBe(0)
   })
-})
 
-describe('bfsReachable', () => {
-  it('finds all nodes reachable in a connected graph', () => {
-    let g = emptyGraph()
-    g = createNode(g, { label: 'A' })
-    g = createNode(g, { label: 'B' })
-    g = createNode(g, { label: 'C' })
-    const [a, b, c] = g.nodes
-    g = createEdge(g, a.id, b.id)
-    g = createEdge(g, b.id, c.id)
-    const adj = buildAdjacency(g)
-    const reachable = bfsReachable(adj, a.id)
-    expect(reachable.size).toBe(3)
+  it('keys every person, with directed edges only', () => {
+    const adj = buildAdjacency(net([person('a'), person('b')], [conn('1', 'a', 'b')]))
+    expect(adj.get('a')).toEqual(['b'])
+    expect(adj.get('b')).toEqual([])
   })
-})
 
-describe('connectedComponents', () => {
-  it('returns two components for a disconnected graph', () => {
-    let g = emptyGraph()
-    g = createNode(g, { label: 'A' })
-    g = createNode(g, { label: 'B' })
-    g = createNode(g, { label: 'C' })
-    const [a, b] = g.nodes
-    g = createEdge(g, a.id, b.id)
-    // c is isolated
-    const components = connectedComponents(g)
-    expect(components).toHaveLength(2)
+  it('sorts and deduplicates neighbours', () => {
+    const adj = buildAdjacency(
+      net(
+        [person('a'), person('b'), person('c')],
+        [conn('1', 'a', 'c'), conn('2', 'a', 'b'), conn('3', 'a', 'b', 'SMS')],
+      ),
+    )
+    expect(adj.get('a')).toEqual(['b', 'c'])
+  })
+
+  it('excludes self loops and missing endpoints', () => {
+    const adj = buildAdjacency(net([person('a')], [conn('1', 'a', 'a'), conn('2', 'a', 'zz')]))
+    expect(adj.get('a')).toEqual([])
+  })
+
+  it('excludes failed connections and channels', () => {
+    const n = net(
+      [person('a'), person('b'), person('c')],
+      [conn('1', 'a', 'b'), conn('2', 'a', 'c', 'SMS')],
+    )
+    expect(buildAdjacency(n, failures({ c: ['1'] })).get('a')).toEqual(['c'])
+    expect(buildAdjacency(n, failures({ ch: ['SMS'] })).get('a')).toEqual(['b'])
+  })
+
+  it('unavailable people neither forward nor receive', () => {
+    const n = net(
+      [person('a'), person('b'), person('c')],
+      [conn('1', 'a', 'b'), conn('2', 'b', 'c')],
+    )
+    const adj = buildAdjacency(n, failures({ p: ['b'] }))
+    expect(adj.get('a')).toEqual([])
+    expect(adj.get('b')).toEqual([])
+    const adj2 = buildAdjacency(net([person('a'), person('b', 'member', false)], [conn('1', 'a', 'b')]))
+    expect(adj2.get('a')).toEqual([])
+  })
+
+  it('does not mutate input', () => {
+    const n = net([person('a'), person('b')], [conn('1', 'a', 'b')])
+    const before = JSON.stringify(n)
+    buildAdjacency(n, failures({ p: ['b'] }))
+    expect(JSON.stringify(n)).toBe(before)
   })
 })

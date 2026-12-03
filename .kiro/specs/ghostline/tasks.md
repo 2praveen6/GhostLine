@@ -28,7 +28,7 @@ GhostLine is a browser-only emergency communication planning tool. The implement
 ### Phase 2 — Engine: Reachability
 *Implements multi-source BFS and the reachability fraction computation (CP-2A, CP-2B, CP-2C).*
 
-- [ ] 4. Implement `multisourceBFS` (`src/engine/reachability.ts`)
+- [x] 4. Implement `multisourceBFS` (`src/engine/reachability.ts`)
   - Build a directed adjacency map of active non-failed links between non-failed persons, seed the queue from non-failed sources, and return the set of visited person IDs excluding sources.
   - _Requirements: R2.2_
 
@@ -70,7 +70,7 @@ GhostLine is a browser-only emergency communication planning tool. The implement
 ### Phase 4 — Engine: Stress Test
 *Implements the per-person criticality stress test with lexicographic tie-breaking (CP-4A, CP-4B).*
 
-- [ ] 12. Implement `runStressTest` (`src/engine/stressTest.ts`)
+- [x] 12. Implement `runStressTest` (`src/engine/stressTest.ts`)
   - Compute baseline reachability, then for each non-failed non-source person clone the tree, mark it failed, recompute reachability, record `criticalityScore = baseline − result`, and return the list sorted descending by score with lexicographic tie-breaking on person ID.
   - _Requirements: R4.1, R4.2, R4.3, R4.4_
 
@@ -155,7 +155,7 @@ GhostLine is a browser-only emergency communication planning tool. The implement
 ### Phase 9 — Built-In Scenarios
 *Creates the three factory functions that produce the built-in telephone-tree graphs.*
 
-- [ ] 27. Implement built-in scenario factories (`src/scenarios/index.ts`)
+- [x] 27. Implement built-in scenario factories (`src/scenarios/index.ts`)
   - Write `makeElementarySchool` (25 persons, three-level star-of-stars, Phone + SMS), `makeCollegeCampus` (60 persons, clustered departments, Email + SMS + Radio), and `makeDistrictMutualAid` (40 persons, ring-with-chords, Phone + Radio + Email), each validated with `ScenarioSchema.safeParse` before export.
   - _Requirements: R7.1, R7.2, R7.3_
 
@@ -224,7 +224,7 @@ GhostLine is a browser-only emergency communication planning tool. The implement
 ### Phase 14 — Page and Accessibility
 *Assembles EditorPage and wires keyboard navigation, ARIA labels, responsive layout, and dark mode.*
 
-- [ ] 38. Implement `EditorPage` layout (`src/pages/EditorPage.tsx`)
+- [x] 38. Implement `EditorPage` layout (`src/pages/EditorPage.tsx`)
   - Compose `GraphToolbar`, `GraphCanvas`, `SourceSelector`, `FailurePanel`, `MetricsDashboard`, `StressTestPanel`, `RecoveryPanel`, `ScenarioManager`, and `NotificationToast` into a responsive sidebar layout that spans 768–1920 px without horizontal scroll and applies Tailwind dark classes via `prefers-color-scheme`.
   - _Requirements: R9.1, R9.4_
 
