@@ -9,6 +9,7 @@ import { EMPTY_FAILURES, isPersonAvailable } from './failures'
 export function buildAdjacency(
   network: Network,
   failures: FailureScenario = EMPTY_FAILURES,
+  activeBackupIds: ReadonlySet<string> = new Set<string>(),
 ): Map<string, string[]> {
   const availability = new Map<string, boolean>()
   for (const p of network.people) {
@@ -22,6 +23,7 @@ export function buildAdjacency(
     if (failures.failedConnectionIds.includes(c.id)) continue
     if (failures.failedChannels.includes(c.channel)) continue
     if (c.from === c.to) continue
+    if (c.isBackup && !activeBackupIds.has(c.id)) continue
     if (!availability.get(c.from) || !availability.get(c.to)) continue
     sets.get(c.from)?.add(c.to)
   }

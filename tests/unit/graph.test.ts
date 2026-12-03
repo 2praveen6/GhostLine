@@ -75,6 +75,15 @@ describe('buildAdjacency', () => {
     expect(adj2.get('a')).toEqual([])
   })
 
+  it('ignores backup edges by default and uses them when explicitly activated', () => {
+    const n = net(
+      [person('a'), person('b')],
+      [{ ...conn('bk', 'a', 'b'), isBackup: true }],
+    )
+    expect(buildAdjacency(n).get('a')).toEqual([])
+    expect(buildAdjacency(n, undefined, new Set(['bk'])).get('a')).toEqual(['b'])
+  })
+
   it('does not mutate input', () => {
     const n = net([person('a'), person('b')], [conn('1', 'a', 'b')])
     const before = JSON.stringify(n)

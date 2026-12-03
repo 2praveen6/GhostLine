@@ -125,6 +125,16 @@
         "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
         "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
         "timestamp": 1796156230671
+      },
+      {
+        "executionId": "1a0a5fcc-b110-4400-83c8-d95a68f04a7e",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796267973594
+      },
+      {
+        "executionId": "1a0a5fcc-b110-4400-83c8-d95a68f04a7e",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796268203217
       }
     ],
     "18. Implement `computeTreeMetrics` (`src/engine/metrics.ts`)": [
@@ -231,6 +241,16 @@
         "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
         "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
         "timestamp": 1796156163478
+      },
+      {
+        "executionId": "1a0a5fcc-b110-4400-83c8-d95a68f04a7e",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796268203429
+      },
+      {
+        "executionId": "1a0a5fcc-b110-4400-83c8-d95a68f04a7e",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796268486675
       }
     ],
     "34. Implement `MetricsDashboard` (`src/components/metrics/MetricsDashboard.tsx`)": [
@@ -283,6 +303,20 @@
         "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
         "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
         "timestamp": 1796156164766
+      }
+    ],
+    "16. Write unit tests for recovery (`tests/unit/recovery.test.ts`)": [
+      {
+        "executionId": "1a0a5fcc-b110-4400-83c8-d95a68f04a7e",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796268492858
+      }
+    ],
+    "17. Write property tests for recovery (`tests/properties/recovery.properties.test.ts`)": [
+      {
+        "executionId": "1a0a5fcc-b110-4400-83c8-d95a68f04a7e",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796268493159
       }
     ]
   }

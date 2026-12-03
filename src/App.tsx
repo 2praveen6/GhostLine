@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { NetworkBuilderPage } from '@/pages/NetworkBuilderPage'
 import { GhostScanPage } from '@/pages/GhostScanPage'
+import { RevivalEnginePage } from '@/pages/RevivalEnginePage'
 
-type Tab = 'builder' | 'scan'
+type Tab = 'builder' | 'scan' | 'revival'
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'builder', label: 'Network Builder' },
   { id: 'scan', label: 'Ghost Scan' },
+  { id: 'revival', label: 'Revival Engine' },
 ]
 
 export default function App() {
@@ -32,8 +34,8 @@ export default function App() {
           </button>
         ))}
       </nav>
-      <main className="mx-auto max-w-6xl p-6">
-        {tab === 'builder' ? <NetworkBuilderPage /> : <GhostScanPage />}
+      <main className="mx-auto max-w-7xl p-6">
+        {tab === 'builder' ? <NetworkBuilderPage /> : tab === 'scan' ? <GhostScanPage /> : <RevivalEnginePage />}
       </main>
     </div>
   )

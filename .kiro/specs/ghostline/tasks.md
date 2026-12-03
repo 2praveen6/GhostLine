@@ -87,15 +87,15 @@ GhostLine is a browser-only emergency communication planning tool. The implement
 ### Phase 5 — Engine: Recovery
 *Implements the greedy backup-link recovery algorithm with budget enforcement (CP-5A, CP-5B, CP-5C, CP-5D).*
 
-- [ ] 15. Implement `computeRecoveryPlan` (`src/engine/recovery.ts`)
+- [x] 15. Implement `computeRecoveryPlan` (`src/engine/recovery.ts`)
   - Greedily activate the highest-marginal-gain backup link per iteration (lexicographic tie-break), stop when budget is exhausted or no candidate improves reachability, set `reason = "no improvement available"` when stopping early, and return `RecoveryPlan`.
   - _Requirements: R5.2, R5.3, R5.4, R5.5, R5.6_
 
-- [ ]* 16. Write unit tests for recovery (`tests/unit/recovery.test.ts`)
+- [x]* 16. Write unit tests for recovery (`tests/unit/recovery.test.ts`)
   - Test budget = 0 returns empty plan, no-improvement returns reason string, single candidate, and budget exhaustion.
   - _Requirements: R5.4, R5.6_
 
-- [ ]* 17. Write property tests for recovery (`tests/properties/recovery.properties.test.ts`)
+- [x]* 17. Write property tests for recovery (`tests/properties/recovery.properties.test.ts`)
   - Use `fast-check` to verify feasibility (steps ⊆ candidates, CP-5A), budget compliance (CP-5B), monotone recovery (CP-5C), and idempotence on identical inputs (CP-5D).
   - _Requirements: CP-5A, CP-5B, CP-5C, CP-5D_
 
@@ -189,7 +189,7 @@ GhostLine is a browser-only emergency communication planning tool. The implement
   - Render a trigger button, dispatch `simulationStore.runStressTest`, show a progress indicator while `running = true` and the graph has ≥ 50 persons, and display the top-10 (or fewer) results from `stressResult`.
   - _Requirements: R4.1, R4.5, R9.6_
 
-- [ ] 33. Implement `RecoveryPanel` (`src/components/simulation/RecoveryPanel.tsx`)
+- [x] 33. Implement `RecoveryPanel` (`src/components/simulation/RecoveryPanel.tsx`)
   - Render a backup-candidate picker (multi-select of active links), a link-budget number input, a compute button that dispatches `simulationStore.computeRecovery`, and display of projected reachability and ordered recovery steps.
   - _Requirements: R5.1, R5.2, R5.4, R5.5, R5.6, R5.7_
 

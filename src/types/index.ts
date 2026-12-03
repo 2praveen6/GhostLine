@@ -71,6 +71,74 @@ export interface CriticalMember {
   newlyIsolated: number
 }
 
+// ─── Recovery ─────────────────────────────────────────────────────────────────
+
+export interface LabeledScenario {
+  id: string
+  label: string
+  failures: FailureScenario
+}
+
+export type RejectionReason =
+  | 'NOT_BACKUP'
+  | 'UNKNOWN_CONNECTION'
+  | 'SELF_LOOP'
+  | 'MISSING_ENDPOINT'
+  | 'DUPLICATE_OF_PRIMARY'
+  | 'DUPLICATE_CANDIDATE'
+  | 'NEVER_USABLE'
+
+export interface RejectedCandidate {
+  connectionId: string
+  reason: RejectionReason
+  message: string
+}
+
+export interface ScenarioOutcome {
+  scenarioId: string
+  label: string
+  eligibleCount: number
+  baselineReached: number
+  recoveredReached: number
+  baselineReachability: number | null
+  recoveredReachability: number | null
+  stillIsolated: string[]
+  unrecoverable: string[]
+}
+
+export interface RecoveryStep {
+  connectionId: string
+  from: string
+  to: string
+  channel: ChannelType
+  /** Additional members reached, summed over scenarios. */
+  gain: number
+  scenariosHelped: string[]
+  newlyReachedByScenario: Record<string, string[]>
+}
+
+export interface ResilienceSummary {
+  average: number | null
+  worst: number | null
+  worstScenarioId: string | null
+}
+
+export interface RecoveryPlan {
+  budget: number
+  steps: RecoveryStep[]
+  rejected: RejectedCandidate[]
+  feasibleCandidateIds: string[]
+  outcomes: ScenarioOutcome[]
+  baseline: ResilienceSummary
+  recovered: ResilienceSummary
+  stopReason:
+    | 'BUDGET_EXHAUSTED'
+    | 'NO_IMPROVEMENT'
+    | 'NO_CANDIDATES'
+    | 'ZERO_BUDGET'
+    | 'NO_SCENARIOS'
+}
+
 // ─── Notifications ────────────────────────────────────────────────────────────
 
 export interface Notification {

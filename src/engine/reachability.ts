@@ -5,8 +5,9 @@ import { buildAdjacency } from './graph'
 export function multiSourceBFS(
   network: Network,
   failures: FailureScenario = EMPTY_FAILURES,
+  activeBackupIds: ReadonlySet<string> = new Set<string>(),
 ): ReachabilityResult {
-  const adj = buildAdjacency(network, failures)
+  const adj = buildAdjacency(network, failures, activeBackupIds)
   const available = network.people.filter((p) => isPersonAvailable(p, failures))
 
   const sources = available

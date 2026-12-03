@@ -5,12 +5,16 @@ import type {
   CriticalMember,
   FailureScenario,
   Network,
+  LabeledScenario,
   Person,
   ReachabilityResult,
+  RecoveryPlan,
   ValidationResult,
 } from '@/types'
-import { EMPTY_FAILURES } from '@/engine/failures'
+import { EMPTY_FAILURES, isConnectionActive } from '@/engine/failures'
 import { communicationDepth, multiSourceBFS } from '@/engine/reachability'
+import { applyRecoveryPlan, computeRecoveryPlan } from '@/engine/recovery'
+import { buildScenarioOptions, pickScenarios } from './revivalScenarios'
 import { rankCriticalMembers } from '@/engine/stressTest'
 import { validateNetwork } from '@/engine/validation'
 import { SAMPLE_SCENARIOS } from '@/scenarios'
@@ -43,6 +47,15 @@ interface NetworkState {
   original: Network
   failures: FailureScenario
   selectedScenarioId: string
+  backupBudget: number
+  selectedScenarioKeys: string[]
+  revivalHistory: Network[]
+  revivalBase: Network | null
+  setBackupBudget: (n: number) => void
+  toggleScenarioKey: (key: string) => void
+  applyRecommendations: (connectionIds: string[]) => void
+  undoRevival: () => void
+  resetRevival: () => void
   loadScenario: (id: string) => void
   addPerson: (name: string, role: Person['role']) => string | null
   updatePerson: (id: string, patch: Partial<Pick<Person, 'name' | 'role' | 'available'>>) => void
@@ -65,8 +78,49 @@ export const useNetworkStore = create<NetworkState>((set, get) => ({
   failures: EMPTY_FAILURES,
   selectedScenarioId: DEFAULT_SCENARIO_ID,
 
+  backupBudget: 3,
+  selectedScenarioKeys: ['current'],
+  revivalHistory: [],
+  revivalBase: null,
+
+  setBackupBudget: (n) =>
+    set({ backupBudget: Number.isFinite(n) ? Math.min(500, Math.max(0, Math.floor(n))) : 0 }),
+
+  toggleScenarioKey: (key) =>
+    set((s) => ({ selectedScenarioKeys: toggle(s.selectedScenarioKeys, key) })),
+
+  applyRecommendations: (connectionIds) =>
+    set((s) => {
+      if (connectionIds.length === 0) return {}
+      return {
+        revivalHistory: [...s.revivalHistory, s.original],
+        revivalBase: s.revivalBase ?? s.original,
+        original: applyRecoveryPlan(s.original, connectionIds),
+      }
+    }),
+
+  undoRevival: () =>
+    set((s) => {
+      if (s.revivalHistory.length === 0) return {}
+      const previous = s.revivalHistory[s.revivalHistory.length - 1]
+      return { original: previous, revivalHistory: s.revivalHistory.slice(0, -1) }
+    }),
+
+  resetRevival: () =>
+    set((s) =>
+      s.revivalBase
+        ? { original: s.revivalBase, revivalHistory: [], revivalBase: null }
+        : { revivalHistory: [], revivalBase: null },
+    ),
+
   loadScenario: (id) =>
-    set({ original: buildScenario(id), failures: EMPTY_FAILURES, selectedScenarioId: id }),
+    set({
+      original: buildScenario(id),
+      failures: EMPTY_FAILURES,
+      selectedScenarioId: id,
+      revivalHistory: [],
+      revivalBase: null,
+    }),
 
   addPerson: (name, role) => {
     const { original } = get()
@@ -197,4 +251,54 @@ export function useCriticalMembers(limit = 10): CriticalMember[] {
     () => rankCriticalMembers(original, failures).slice(0, limit),
     [original, failures, limit],
   )
+}
+
+// ─── Revival Engine selectors ────────────────────────────────────────────────
+
+export function useScenarioOptions(): LabeledScenario[] {
+  const original = useNetworkStore((s) => s.original)
+  const failures = useNetworkStore((s) => s.failures)
+  return useMemo(() => buildScenarioOptions(original, failures), [original, failures])
+}
+
+export function useRecoveryPlan(): RecoveryPlan {
+  const original = useNetworkStore((s) => s.original)
+  const budget = useNetworkStore((s) => s.backupBudget)
+  const keys = useNetworkStore((s) => s.selectedScenarioKeys)
+  const options = useScenarioOptions()
+  return useMemo(
+    () => computeRecoveryPlan(original, pickScenarios(options, keys), budget),
+    [original, budget, keys, options],
+  )
+}
+
+export interface RevivalView {
+  label: string | null
+  failures: FailureScenario
+  failedConnectionIds: string[]
+  activeBackupIds: string[]
+  baseline: ReachabilityResult
+  recovered: ReachabilityResult
+}
+
+/** Reachability and failed-link data for the first selected scenario, before and after the plan. */
+export function useRevivalView(plan: RecoveryPlan): RevivalView {
+  const original = useNetworkStore((s) => s.original)
+  const keys = useNetworkStore((s) => s.selectedScenarioKeys)
+  const options = useScenarioOptions()
+  return useMemo(() => {
+    const first = pickScenarios(options, keys)[0]
+    const failures = first ? first.failures : EMPTY_FAILURES
+    const activeBackupIds = plan.steps.map((s) => s.connectionId)
+    return {
+      label: first ? first.label : null,
+      failures,
+      failedConnectionIds: original.connections
+        .filter((c) => !isConnectionActive(c, original, failures))
+        .map((c) => c.id),
+      activeBackupIds,
+      baseline: multiSourceBFS(original, failures),
+      recovered: multiSourceBFS(original, failures, new Set(activeBackupIds)),
+    }
+  }, [original, keys, options, plan])
 }
