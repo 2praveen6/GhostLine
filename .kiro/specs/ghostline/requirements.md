@@ -2,303 +2,212 @@
 
 ## Introduction
 
-GhostLine is a browser-only emergency communication planning tool for schools and
-colleges. It lets users build and edit a directed graph of people and communication
-links, simulate failures, stress-test critical members, recover broken networks
-using pre-approved backup routes, and compare before/after resilience metrics.
-The goal is to revive the telephone-tree model with structured failure simulation
-so emergency coordinators can discover weaknesses before a real crisis.
+GhostLine is a browser-only emergency communication planning tool for schools and colleges. Users build a directed network of people and communication connections, break channels, people or connections, scan who the message no longer reaches, revive the network with pre-permitted backup connections within a budget, and prepare a printable plan. All computation runs in the browser; data is stored locally.
 
-No real emergency alerts are delivered. All data is fictional. No claim is made
-about guaranteed real-world outcomes.
-
----
+No real emergency alerts are delivered. All sample data is fictional. No claim is made about guaranteed real-world outcomes.
 
 ## Glossary
 
-- **TelephoneTree**: The directed communication graph being edited and simulated.
-- **Person**: A node in the TelephoneTree representing one contact (student, staff, parent).
-- **Link**: A directed edge connecting two Persons, labelled with a channel type.
-- **Channel**: The communication medium of a Link (e.g. phone call, SMS, email, radio).
-- **Source**: One or more designated root Persons from whom a notification originates.
-- **Reachability**: The fraction of Persons reachable from all Sources combined via active Links.
-- **SimulatedTree**: An independent copy of the TelephoneTree with failures applied; the original is never mutated.
-- **BackupLink**: A candidate Link approved by the user that the recovery engine may activate.
-- **LinkBudget**: The maximum number of BackupLinks the recovery engine may activate in one suggestion.
-- **RecoveryPlan**: The ordered set of BackupLinks the recovery engine recommends to maximise Reachability within the LinkBudget.
-- **StressTest**: A simulation that removes one Person at a time and measures the resulting Reachability drop.
-- **ResilienceScore**: A normalised 0–1 value summarising the network's robustness, derived solely from engine outputs.
-- **Scenario**: A named snapshot of a TelephoneTree with metadata, persisted locally.
-- **Editor**: The main application page where the TelephoneTree is built and simulated.
-- **Engine**: The pure TypeScript module that implements all graph algorithms.
-- **Validator**: The Zod-schema-based module that parses and validates persisted data.
-
----
+- **Network**: The directed communication graph (id, name, people, connections).
+- **Person**: A node with a name, a role (coordinator or member), an available flag and a canvas position.
+- **Coordinator**: A Person with role coordinator; the starting point of a message.
+- **Source**: An available Coordinator. Sources are derived from roles; they are not selected separately.
+- **Connection**: A directed edge from one Person to another, with a Channel and an isBackup flag.
+- **Channel**: One of Phone, SMS, Email or Radio.
+- **Backup_Connection**: A Connection with isBackup true. It is inactive unless explicitly activated by the recovery computation or by applying recommendations.
+- **FailureScenario**: A set of unavailable Person ids, failed Channels and failed Connection ids.
+- **Eligible_Member**: An available Person who is not a Source.
+- **Reachability**: The fraction of Eligible_Members reached from Sources over active Connections; null (shown as N/A) when there are zero Eligible_Members.
+- **Engine**: The pure TypeScript modules in `src/engine/`.
+- **Recovery_Engine**: The Engine module that computes a multi-scenario greedy RecoveryPlan.
+- **Backup_Budget**: An integer from 0 to 500 limiting the Backup_Connections a RecoveryPlan may select.
+- **RecoveryPlan**: Ordered steps, rejected candidates, per-scenario outcomes, and average and worst resilience.
+- **Unrecoverable_Member**: An Eligible_Member who stays unreached in a scenario even when all feasible Backup_Connections are activated.
+- **Project**: A saved record of a Network, FailureScenario and Backup_Budget with timestamps.
+- **Export_File**: A JSON file with format `ghostline-network` and version 1.
+- **Last_Signal_Kit**: A printable plan generated from Engine output.
+- **Drill**: A guided five-step exercise (brief, failure, diagnose, revive, debrief) on a fresh sample Network.
+- **Command_Center**: The landing page with a live snapshot and the guided demo.
+- **App**: The GhostLine web application.
 
 ## Requirements
 
----
+### Requirement 1: Network Editing
 
-### Requirement 1: Directed Communication Graph Editing
-
-**User Story:** As an emergency coordinator, I want to build and edit a directed graph of people and communication links, so that I can model my institution's telephone tree accurately.
+**User Story:** As an emergency coordinator, I want to build and edit a directed network of people and connections, so that I can model my institution's phone tree.
 
 #### Acceptance Criteria
 
-1. THE Editor SHALL enforce a maximum of 100 Persons and 500 Links in a single TelephoneTree.
-2. IF a user attempts to add a Person when the TelephoneTree already contains 100 Persons, THEN THE Editor SHALL display an error message indicating the Person limit has been reached and not add the Person.
-3. WHEN a user adds a Person, THE Editor SHALL assign a unique identifier and a default label in the format "Person N" where N is a positive integer not already used by any existing Person in the TelephoneTree, then display the Person on the canvas.
-4. WHEN a user removes a Person, THE Editor SHALL also remove every Link whose source or target is that Person.
-5. WHEN a user creates a Link between two Persons, THE Editor SHALL require the user to specify the Channel type, which must be one of: Phone, Radio, SMS, or Email, and store the selected Channel type on the Link.
-6. WHEN a user edits a Person's label or a Link's Channel, THE Editor SHALL update the value immediately in the graph store without requiring a separate save action.
-7. THE Editor SHALL support undo and redo for every graph mutation (add Person, remove Person, add Link, remove Link, edit label, edit Channel), retaining a history of at least 50 and at most 100 sequential mutations.
-8. IF two Persons are already connected by a Link in a given direction, THEN THE Editor SHALL prevent creation of a duplicate Link in the same direction between the same pair and display an error message indicating a duplicate Link already exists.
+1. THE App SHALL limit a Network to 100 Persons and 500 Connections.
+2. IF a user adds a Person or Connection beyond a limit, THEN THE App SHALL reject the addition and return a message naming the limit.
+3. WHEN a user removes a Person, THE App SHALL remove every Connection that starts or ends at that Person.
+4. WHEN a user creates a Connection, THE App SHALL store a Channel (Phone, SMS, Email or Radio) and the isBackup flag on the Connection.
+5. IF a Connection would duplicate an existing from→to pair or connect a Person to itself, THEN THE Validator SHALL report a DUPLICATE_EDGE or SELF_LOOP issue.
+6. THE Validator SHALL report DUPLICATE_PERSON_ID, DUPLICATE_CONNECTION_ID and MISSING_ENDPOINT issues for invalid Networks.
+7. WHEN a user edits a Person's name, role or available flag, THE App SHALL update the Network state immediately.
 
----
+### Requirement 2: Multi-Source Reachability
 
-### Requirement 2: Multi-Source BFS Reachability
-
-**User Story:** As an emergency coordinator, I want to designate one or more root Persons as Sources and see which Persons they can reach, so that I know who will receive a notification.
+**User Story:** As an emergency coordinator, I want to see who a message reaches, so that I know who will be notified.
 
 #### Acceptance Criteria
 
-1. THE Editor SHALL allow any non-empty subset of active Persons to be designated as Sources, with a maximum of all Persons in the current graph designated simultaneously.
-2. WHEN Sources are set, THE Engine SHALL compute the union of Persons reachable from every Source via a multi-source BFS over active Links, excluding failed Persons and failed Links, visiting each reachable Person exactly once.
-3. THE Engine SHALL report Reachability as the fraction of non-Source, non-failed Persons reached divided by the total count of non-Source, non-failed Persons, expressed as a value in the range [0, 1] rounded to four decimal places.
-4. WHEN no Sources are designated, THE Engine SHALL return a Reachability of 0 without executing BFS.
-5. WHEN all non-Source Persons are failed, THE Engine SHALL return a Reachability of 1 (vacuously all reachable Persons are reached).
-6. WHEN the total count of non-Source, non-failed Persons is zero and at least one Source is designated, THE Engine SHALL return a Reachability of 1.
-7. WHEN any graph mutation or Source change occurs, THE Engine SHALL recompute and display updated Reachability within 500 milliseconds without requiring a manual refresh.
-8. IF a designated Source Person is subsequently marked as failed, THEN THE Engine SHALL remove that Person from the Source set and recompute Reachability before displaying the updated result.
+1. THE Engine SHALL use every available Coordinator as a Source.
+2. WHEN reachability is computed, THE Engine SHALL run a multi-source BFS over active Connections and record the hop depth of each reached Person.
+3. THE Engine SHALL exclude Backup_Connections from the BFS unless their ids are explicitly activated.
+4. THE Engine SHALL exclude self loops, dangling Connections and Connections that touch an unavailable Person.
+5. THE Engine SHALL report Reachability as reached Eligible_Members divided by Eligible_Members, in the range 0 to 1.
+6. IF there are zero Eligible_Members, THEN THE Engine SHALL report Reachability as null (N/A) and not 100 percent.
+7. THE Engine SHALL return identical results for identical inputs and leave its inputs unmodified.
 
-**Correctness Properties**
+### Requirement 3: Failure Simulation
 
-- **CP-2A (Monotone coverage):** For any graph and Source set S, designating an additional Source S′ ∉ S never decreases Reachability.
-- **CP-2B (BFS completeness):** Every Person reachable by a directed path from any Source across active Links appears in the BFS result; no unreachable Person appears in it.
-- **CP-2C (Range):** Reachability ∈ [0, 1] for all valid inputs.
-
----
-
-### Requirement 3: Person, Link, and Channel Failure Simulation
-
-**User Story:** As an emergency coordinator, I want to mark Persons, Links, or entire Channels as failed and observe the effect on the network, so that I can identify vulnerabilities before an emergency.
+**User Story:** As an emergency coordinator, I want to fail people, channels and connections, so that I can see the damage before a real emergency.
 
 #### Acceptance Criteria
 
-1. WHEN a user marks a Person as failed, THE Engine SHALL apply the failure to the SimulatedTree only, leaving the original TelephoneTree unchanged.
-2. WHEN a user marks a Link as failed, THE Engine SHALL apply the failure to the SimulatedTree only.
-3. WHEN a user marks a Channel type as failed, THE Engine SHALL mark every active Link of that Channel type as failed in the SimulatedTree; IF no active Links of that Channel type exist in the SimulatedTree, THEN THE Engine SHALL treat the operation as a no-op and leave the SimulatedTree unchanged.
-4. THE Engine SHALL support simultaneous failure of multiple Persons, Links, and Channels in a single simulation run.
-5. WHEN a failure is applied, THE Engine SHALL recompute Reachability, isolated Person count, component count, and a failure event log on the SimulatedTree; the failure event log SHALL contain one entry per failed Person or Link, each entry recording the failed entity's identifier and the ISO-8601 timestamp of the failure, with the total entry count not exceeding 1 000.
-6. IF a failure is requested for a Person or Link identifier that does not exist in the SimulatedTree, THEN THE Engine SHALL ignore that identifier and continue processing any remaining failures without throwing an error.
-7. WHEN the user clears the simulation, THE Editor SHALL restore the SimulatedTree to an independent deep copy of the original TelephoneTree, with all failed flags reset to their original values.
+1. WHEN a user toggles a Person, Channel or Connection failure, THE App SHALL add or remove it in the current FailureScenario without changing the stored Network.
+2. THE Engine SHALL treat an unavailable Person as unable to forward messages and as not eligible.
+3. THE Engine SHALL treat a Connection as inactive when its id or Channel is failed.
+4. WHEN failures are applied, THE Engine SHALL return a new Network and leave the input Network unchanged.
+5. WHEN the user clears failures, THE App SHALL reset the FailureScenario to empty.
+6. THE Engine SHALL never increase Reachability when additional failures are added.
 
-**Correctness Properties**
+### Requirement 4: Critical-Member Ranking
 
-- **CP-3A (Immutability):** The original TelephoneTree before and after any simulation call is structurally identical (same nodes, edges, and failed flags).
-- **CP-3B (Monotone failure):** Applying additional failures to an already-failed SimulatedTree never increases Reachability.
-
----
-
-### Requirement 4: Critical-Member Stress Testing
-
-**User Story:** As an emergency coordinator, I want to automatically stress-test each Person to find whose absence causes the greatest drop in Reachability, so that I can prioritise backup coverage for them.
+**User Story:** As an emergency coordinator, I want to know whose absence hurts most, so that I can back them up.
 
 #### Acceptance Criteria
 
-1. WHEN a user triggers a stress test, THE Engine SHALL simulate the removal of each non-failed, non-Source Person in turn against the current TelephoneTree, compute the resulting Reachability drop for each, and produce a ranked list ordered from highest to lowest drop; Persons with equal drops SHALL be ordered by their unique identifier in ascending lexicographic order.
-2. THE Engine SHALL run each per-Person simulation against the current TelephoneTree (not the SimulatedTree).
-3. THE Engine SHALL express the criticality of each Person as the absolute Reachability drop (0–1) caused by removing that Person from the TelephoneTree while keeping all Sources active.
-4. IF the graph contains no active, non-Source Persons, THEN THE Engine SHALL return an empty ranked list.
-5. THE Editor SHALL display the top 10 critical Persons with their criticality scores; IF fewer than 10 non-failed, non-Source Persons exist, THE Editor SHALL display all of them.
+1. THE Engine SHALL rank every available Person by the count of reached members newly isolated when that Person alone becomes unavailable.
+2. THE Engine SHALL order ties by drop (descending) and then by Person id (ascending).
+3. THE Engine SHALL report a non-negative drop for each Person.
+4. THE App SHALL display the top 10 critical Persons by default.
+5. IF the Network has no available Persons, THEN THE Engine SHALL return an empty list.
 
-**Correctness Properties**
+### Requirement 5: Multi-Scenario Greedy Recovery
 
-- **CP-4A (Non-negativity):** Every criticality score produced by a stress test is ≥ 0.
-- **CP-4B (Bounded drop):** No criticality score exceeds the baseline Reachability of the unchanged TelephoneTree.
-
----
-
-### Requirement 5: Greedy Recovery with Backup Links
-
-**User Story:** As an emergency coordinator, I want the system to recommend which pre-approved BackupLinks to activate to maximise Reachability within a fixed LinkBudget, so that I can restore communication quickly during an emergency.
+**User Story:** As an emergency coordinator, I want recommended backup connections within a budget, so that I can restore communication across several failure scenarios.
 
 #### Acceptance Criteria
 
-1. THE Editor SHALL allow the user to designate any number of Links that are not currently active in the SimulatedTree as BackupLinks, up to a maximum of 500 BackupLink candidates per TelephoneTree.
-2. WHEN the user requests a RecoveryPlan, THE Engine SHALL greedily select BackupLinks, one at a time, each time choosing the candidate that produces the largest marginal increase in Reachability on the SimulatedTree; when two candidates produce equal marginal gain, THE Engine SHALL break the tie by selecting the candidate whose identifier is lexicographically smaller; the Engine SHALL continue until the LinkBudget is exhausted or no candidate improves Reachability.
-3. THE Engine SHALL only recommend BackupLinks from the user-approved candidate set; it SHALL NOT invent Links that do not exist in the candidate set.
-4. WHEN the LinkBudget is 0, THE Engine SHALL return an empty RecoveryPlan.
-5. THE Engine SHALL report, for each selected BackupLink, the marginal Reachability gain it provides, expressed as a fraction in the range [0, 1].
-6. IF no BackupLink candidate improves Reachability, THEN THE Engine SHALL return an empty RecoveryPlan with a reason of "no improvement available".
-7. THE Editor SHALL display the SimulatedTree Reachability before recovery is applied, the projected Reachability after all RecoveryPlan BackupLinks are activated, and the ordered RecoveryPlan.
+1. THE App SHALL offer scenarios: current failures, one outage per Channel, and one unavailable-Person scenario per available Person; the user selects which scenarios to optimise.
+2. WHEN a RecoveryPlan is requested, THE Recovery_Engine SHALL repeatedly select the feasible Backup_Connection with the largest gain, where gain is the reached-member count summed over the selected scenarios.
+3. WHEN two candidates have equal gain, THE Recovery_Engine SHALL select the candidate with the lexicographically smaller id.
+4. THE Recovery_Engine SHALL clamp the Backup_Budget to the range 0 to 500 and select no more steps than the Backup_Budget.
+5. THE Recovery_Engine SHALL reject a candidate with a reason: NOT_BACKUP, UNKNOWN_CONNECTION, SELF_LOOP, MISSING_ENDPOINT, DUPLICATE_OF_PRIMARY, DUPLICATE_CANDIDATE or NEVER_USABLE.
+6. THE Recovery_Engine SHALL stop with one stop reason: BUDGET_EXHAUSTED, NO_IMPROVEMENT, NO_CANDIDATES, ZERO_BUDGET or NO_SCENARIOS.
+7. THE Recovery_Engine SHALL report for each scenario the baseline and recovered Reachability, the still-isolated members and the Unrecoverable_Members.
+8. THE Recovery_Engine SHALL report average and worst Reachability, with the worst scenario id, for baseline and recovered states, ignoring null values.
+9. THE Recovery_Engine SHALL never reduce Reachability in any scenario compared with the baseline.
+10. WHEN the user applies recommendations, THE App SHALL create a new Network with the chosen Backup_Connections promoted to primary, keep the previous Network for revival undo, and allow the user to reset to the original Network.
+11. THE Recovery_Engine SHALL return identical plans for identical inputs and leave its inputs unmodified.
 
-**Correctness Properties**
+### Requirement 6: Engine-Derived Metrics
 
-- **CP-5A (Feasibility):** Every BackupLink in a RecoveryPlan is a member of the user-approved candidate set and is not already active in the SimulatedTree.
-- **CP-5B (Budget compliance):** The number of BackupLinks in a RecoveryPlan never exceeds the LinkBudget.
-- **CP-5C (Monotone recovery):** Projected Reachability after applying a RecoveryPlan is ≥ Reachability before applying it.
-- **CP-5D (Idempotence):** Running the recovery engine twice on the same SimulatedTree with the same candidate set and LinkBudget produces the same RecoveryPlan.
-
----
-
-### Requirement 6: Before/After Reachability and Resilience Metrics
-
-**User Story:** As an emergency coordinator, I want to compare the network's metrics before and after a simulation or recovery, so that I can quantify the impact of failures and improvements.
+**User Story:** As an emergency coordinator, I want before and after numbers, so that I can quantify the impact of failures and recovery.
 
 #### Acceptance Criteria
 
-1. THE Editor SHALL display the following metrics for both the original TelephoneTree and the SimulatedTree simultaneously in a two-column layout:
-   - Reachability (fraction, 0–1)
-   - Person count (count of non-failed Persons)
-   - Link count (count of non-failed Links)
-   - Weakly-connected component count
-   - Isolated Person count (Persons with no active incoming and no active outgoing Links)
-   - ResilienceScore (0–1)
-2. THE Engine SHALL compute ResilienceScore using the formula `ResilienceScore = 0.7 × Reachability + 0.3 × (1 − isolatedFraction)`, where `isolatedFraction = isolatedPersonCount / max(activePersonCount, 1)`; the weights 0.7 and 0.3 SHALL be defined as named constants in the Engine source and the full formula SHALL be documented in an inline comment at the point of computation.
-3. WHEN no simulation has been run, THE Editor SHALL show identical metric values for both the original TelephoneTree column and the SimulatedTree column.
-4. ALL displayed metrics SHALL be derived exclusively from Engine outputs; no metric SHALL be hard-coded or approximated in UI code.
-5. WHEN the SimulatedTree has zero active Persons, THE Engine SHALL return Reachability = 0, ResilienceScore = 0, weakly-connected component count = 0, and isolated Person count = 0 without throwing an error.
-6. IF the computed ResilienceScore value is outside the range [0, 1], THEN THE Engine SHALL clamp it to the nearest bound before returning it.
+1. THE App SHALL display Reachability, reached count, isolated count and communication depth from Engine output.
+2. THE App SHALL display null Reachability as N/A.
+3. THE Engine SHALL compute communication depth as the maximum hop depth among reached members, or null when none are reached.
+4. THE App SHALL derive every displayed metric from Engine output and not from UI-side calculation.
 
-**Correctness Properties**
+### Requirement 7: Sample Scenarios
 
-- **CP-6A (Consistency):** ResilienceScore for the SimulatedTree ≤ ResilienceScore for the original TelephoneTree when the SimulatedTree is a strict subset of active nodes and links of the original.
-
----
-
-### Requirement 7: Built-In Sample Scenarios
-
-**User Story:** As a new user, I want ready-made telephone-tree examples to explore, so that I can understand the tool without building a graph from scratch.
+**User Story:** As a new user, I want ready-made examples, so that I can explore without building a Network.
 
 #### Acceptance Criteria
 
-1. THE Editor SHALL provide exactly three built-in Scenarios that cannot be deleted or renamed:
-   - **Elementary School**: 25 Persons, three-level star-of-stars topology, channel mix of Phone and SMS.
-   - **College Campus**: 60 Persons, clustered departments connected by bridges, channel mix of Email, SMS, and Radio.
-   - **District Mutual Aid**: 40 Persons, ring-with-chords topology, channel mix of Phone, Radio, and Email.
-2. WHEN a user loads a built-in Scenario, THE Editor SHALL replace the current TelephoneTree canvas with that Scenario's graph without modifying any user-saved Scenario entries in IndexedDB.
-3. WHEN a built-in Scenario is loaded, THE Engine SHALL validate it with `ScenarioSchema.safeParse` before rendering; IF validation fails, THEN THE Editor SHALL display an error message indicating the scenario failed to load and render an empty TelephoneTree instead.
-4. IF the user attempts to delete or rename a built-in Scenario, THEN THE Editor SHALL reject the action and display an error message indicating that built-in Scenarios cannot be modified.
+1. THE App SHALL provide three fictional sample scenarios: Small School Phone Tree (10 Persons), College Department Cascade (20 Persons) and District Mutual Aid (40 Persons).
+2. WHEN a user loads a sample scenario, THE App SHALL replace the current Network with a fresh copy of that scenario and reset failures.
+3. THE App SHALL build each sample scenario so that it passes Network validation and schema parsing, contains a Coordinator and contains at least one Backup_Connection.
 
----
+### Requirement 8: Projects, Autosave and Export
 
-### Requirement 8: Local Save/Load and JSON Import/Export
-
-**User Story:** As an emergency coordinator, I want to save my telephone trees locally and share them as JSON files, so that I can preserve my work and collaborate with colleagues.
+**User Story:** As an emergency coordinator, I want to save projects locally and share them as files, so that I keep my work.
 
 #### Acceptance Criteria
 
-1. WHEN the user saves a Scenario, THE Editor SHALL persist it to IndexedDB under a unique identifier with an ISO-8601 savedAt timestamp reflecting the moment of the save action.
-2. THE Editor SHALL allow the user to list all saved Scenarios, load a selected Scenario onto the canvas, rename a Scenario to a non-empty string of at most 100 characters, and delete a selected Scenario.
-3. WHEN the user exports a Scenario, THE Editor SHALL produce a downloadable JSON file whose structure conforms to `ScenarioSchema`; the filename SHALL be the Scenario name with spaces replaced by hyphens and a `.json` extension appended.
-4. WHEN the user imports a JSON file, THE Validator SHALL run `ScenarioSchema.safeParse` on the parsed file contents before accepting it; IF parsing fails, THEN THE Editor SHALL display an error message indicating which fields failed validation and reject the import without modifying IndexedDB.
-5. WHEN a Scenario is loaded from IndexedDB, THE Validator SHALL re-validate the stored data with `ScenarioSchema.safeParse`; IF validation fails, THEN THE Editor SHALL log the Zod error to the browser console and render an empty TelephoneTree rather than throwing to the UI.
-6. THE Editor SHALL enforce a soft limit of 50 saved Scenarios; WHEN the count of saved Scenarios reaches 50, THE Editor SHALL display a warning message before each subsequent save but SHALL still complete the save.
-7. IF the user renames a Scenario to an empty string or a string exceeding 100 characters, THEN THE Editor SHALL reject the rename and display an error message indicating the name constraints.
+1. THE App SHALL store Projects in IndexedDB through Dexie.
+2. WHEN the Network, FailureScenario, Backup_Budget or project name changes, THE App SHALL save the current Project after a debounce of 800 ms, except while a Project is loading.
+3. THE App SHALL list, open, create, rename and delete Projects.
+4. IF a Project name is empty after trimming or longer than 100 characters, THEN THE App SHALL reject the rename and return a message.
+5. WHEN a Project is read from IndexedDB, THE Validator SHALL parse it with ProjectSchema and validate its Network; IF either check fails, THEN THE App SHALL log the issues and return null without throwing.
+6. WHEN the user exports a Project, THE App SHALL produce JSON with format `ghostline-network`, version 1, exportedAt, and the Project name, Network, FailureScenario and Backup_Budget.
+7. WHEN the user imports a file, THE Validator SHALL reject it with error messages if it is larger than 1 MB, is not valid JSON, has another format or version, fails ExportFileSchema, has an invalid Network, or lists failures that reference unknown Persons or Connections.
+8. THE ExportFileSchema SHALL reject unknown keys and Networks with more than 100 Persons or 500 Connections.
+9. FOR ALL valid Projects, importing the exported file SHALL produce data equivalent to the original (round trip).
+10. WHEN the user imports a valid file, THE App SHALL replace the current Network or create a new Project, as the user chooses.
 
-**Correctness Properties**
+### Requirement 9: Graph Visualisation and Accessibility Labels
 
-- **CP-8A (Round-trip):** For every valid Scenario S, parsing the JSON produced by exporting S yields a Scenario structurally equivalent to S (`parse(export(S)) ≅ S`).
-
----
-
-### Requirement 9: Accessible Responsive Interface
-
-**User Story:** As an emergency coordinator working on a laptop or large tablet, I want the interface to be accessible and responsive, so that I can use it in varied working conditions.
+**User Story:** As an emergency coordinator, I want a visual graph that shows status, so that I see failures at a glance.
 
 #### Acceptance Criteria
 
-1. THE Editor SHALL render all primary controls and content panels without horizontal scrolling or clipped text at any viewport width between 768 px and 1920 px.
-2. THE Editor SHALL meet WCAG 2.1 Level AA colour-contrast requirements for all text and interactive controls, verified by an automated accessibility audit (minimum contrast ratio 4.5:1 for normal text, 3:1 for large text and UI components).
-3. THE Editor SHALL provide keyboard access for all primary actions — add Person, delete selected Person, add Link, run simulation, clear simulation, save Scenario, and open Scenario — such that each action is reachable via Tab focus and activatable via Enter or Space without requiring a pointing device.
-4. WHEN the system colour scheme is dark (detected via `prefers-color-scheme: dark`), THE Editor SHALL apply the dark Tailwind theme automatically without requiring any user action.
-5. THE Editor SHALL provide a visible text label or an `aria-label` attribute for every control that displays only an icon, with the label text matching the action name used in the keyboard navigation specification.
-6. WHILE the Engine is computing a stress test or recovery plan on a graph with ≥ 50 Persons, THE Editor SHALL display a progress indicator that is visible until the computation completes and the results are rendered.
+1. THE App SHALL render Persons and Connections on a graph canvas.
+2. THE App SHALL assign each Person one status: coordinator, reached, isolated or unavailable.
+3. THE App SHALL mark failed Connections and active Backup_Connections on the graph.
+4. THE App SHALL provide an aria-label for controls that show only an icon.
 
----
+### Requirement 10: Offline PWA
 
-## P1 Requirements (Post-MVP)
-
-### Requirement 10: Offline PWA Support
-
-**User Story:** As an emergency coordinator, I want the application to work offline,
-so that I can access my plans when the network is unavailable during an emergency.
+**User Story:** As an emergency coordinator, I want the app to work offline, so that I can open my plans without a network.
 
 #### Acceptance Criteria
 
-1. WHERE a service worker is registered, THE Application SHALL cache all static
-   assets and serve them when the network is unavailable.
-2. WHEN the application is launched offline after a previous online visit, THE
-   Editor SHALL load successfully from the cache.
-3. THE Application SHALL pass Lighthouse PWA audits for installability and
-   offline readiness.
+1. WHEN the production build runs, THE App SHALL register a service worker at `/sw.js`.
+2. WHEN the service worker installs, THE service worker SHALL precache the files listed in `sw-manifest.json` generated at build time.
+3. WHILE the network is unavailable, THE service worker SHALL serve `/index.html` for navigation requests from the cache.
+4. THE service worker SHALL handle only same-origin GET requests.
+5. WHEN a new cache version activates, THE service worker SHALL delete older `ghostline-shell-` caches.
+6. THE App SHALL show the online or offline connection status.
 
----
+### Requirement 11: Last Signal Kit and Print View
 
-### Requirement 11: Printable Communication Plans
-
-**User Story:** As an emergency coordinator, I want to print a formatted
-telephone-tree plan, so that I can distribute paper copies to staff.
+**User Story:** As an emergency coordinator, I want a printable plan, so that I can hand copies to staff.
 
 #### Acceptance Criteria
 
-1. WHEN the user requests a printable plan, THE Editor SHALL render a print-
-   friendly view listing all Persons, their direct contacts, and their channel
-   types, grouped by tree level from each Source.
-2. THE Editor SHALL apply CSS print media styles that suppress navigation controls
-   and canvas chrome.
+1. THE Engine SHALL build a Last_Signal_Kit with coordinators, per-person routes (depth, contacted by, channels), unreached members, approved backups, resilience figures, critical members and limitations.
+2. THE Last_Signal_Kit SHALL state that no real alerts are sent and that results do not guarantee real-world outcomes.
+3. WHEN the user prints the kit, THE App SHALL apply print styles that hide navigation.
+4. WHERE a RecoveryPlan has steps, THE Last_Signal_Kit SHALL list the recommended backups as approved.
 
----
+### Requirement 12: Guided Drills
 
-### Requirement 12: Guided Simulation Drills
-
-**User Story:** As an emergency coordinator, I want a step-by-step drill mode that
-walks me through common failure scenarios, so that I can train my team.
+**User Story:** As an emergency coordinator, I want guided drills, so that I can train my team.
 
 #### Acceptance Criteria
 
-1. THE Drill module SHALL offer at least three pre-scripted drills: single-point
-   failure, channel outage, and cascading failure.
-2. WHEN the user starts a drill, THE Editor SHALL present each step with an
-   instruction, apply the prescribed failure, and prompt the user before continuing.
-3. WHEN the drill ends, THE Editor SHALL display a summary of Reachability at each
-   step.
+1. THE App SHALL offer three drills: Key relay unavailable, SMS outage and Bridge failure.
+2. WHEN a drill runs, THE Engine SHALL use a fresh sample Network and leave the user's Project Network unchanged.
+3. THE Engine SHALL derive each drill failure deterministically from Engine output.
+4. IF a drill failure cannot be derived, THEN THE Engine SHALL use an empty FailureScenario and report a failure note.
+5. THE App SHALL guide the user through brief, failure, diagnose, revive and debrief.
+6. WHEN the user submits a diagnosis, THE Engine SHALL classify selected members as correct, missed or wrong against the members who lost contact.
 
----
+### Requirement 13: Command Center and Guided Demo
 
-## P2 Requirements (Future)
-
-### Requirement 13: Animated Failure Propagation
-
-**User Story:** As an emergency coordinator, I want to see failure spreading
-through the graph as an animation, so that the cascade is easier to understand.
+**User Story:** As a first-time user, I want a landing page and a guided demo, so that I understand Build, Break, Scan, Revive and Prepare.
 
 #### Acceptance Criteria
 
-1. WHEN a cascade simulation runs, THE Editor SHALL animate each failure step with
-   a configurable delay between 100 ms and 2000 ms.
-2. WHEN the animation is playing, THE Editor SHALL provide pause and step-forward
-   controls.
+1. THE Command_Center SHALL show a live snapshot of the current Network from Engine output.
+2. WHEN the user starts the demo, THE App SHALL load the College Department Cascade scenario and show a five-step guide.
+3. THE demo guide SHALL allow the user to go to the next step, go back and exit.
 
----
+## Not implemented / future
 
-### Requirement 14: CSV Import
+These items appeared in earlier drafts. They are not implemented and are not acceptance criteria.
 
-**User Story:** As an emergency coordinator, I want to import a contact list from
-a CSV file, so that I can populate a large telephone tree quickly.
-
-#### Acceptance Criteria
-
-1. WHEN the user uploads a CSV file, THE Validator SHALL parse it and map each row
-   to a Person using configurable column bindings.
-2. IF a CSV row is malformed or missing a required column, THEN THE Editor SHALL
-   report the row number and reason, and skip that row.
-3. THE Parser SHALL produce identical output regardless of platform line-ending
-   convention (CRLF, LF).
-
-**Correctness Properties**
-
-- **CP-P2A (CSV round-trip):** For any set of valid Person records R, exporting R
-  to CSV and importing the result yields a set of Persons structurally equivalent
-  to R.
+- F1: Undo and redo of graph edits (only revival undo exists).
+- F2: Animated failure propagation.
+- F3: CSV contact import.
+- F4: A combined ResilienceScore formula (0.7 and 0.3 weights); replaced by average and worst Reachability.
+- F5: A 500 ms recompute guarantee and a progress indicator for long computations.
+- F6: Automated WCAG contrast audit, dark-mode theme and verified viewport-range layout.
+- F7: Playwright end-to-end tests.
+- F8: Built-in scenario protection and a 50-project soft limit.

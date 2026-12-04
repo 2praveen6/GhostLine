@@ -2,12 +2,14 @@
 
 ## What is validated
 
-- **Schemas** (`src/schemas/index.ts`, Zod): all external data is parsed before use or storage.
+- **Schemas** (`src/schemas/index.ts`, Zod 4): all external data is parsed before use or storage.
 - **`validateNetwork`** (`src/engine/validation.ts`): network consistency checks (e.g. duplicate and self-loop connections).
-- **Import limits** (`src/storage/jsonIO.ts`): 1 MB file size, 100 people, 500 connections.
+- **Import limits** (`src/storage/jsonIO.ts`): 1 MB file size (checked before parsing), 100 people, 500 connections.
 - **IndexedDB reads** (`src/storage`): stored projects are validated on read. Invalid records are not passed to the UI.
 
 ## Test inventory
+
+From `npx vitest run` (Vitest 1.6.1): **32 files, 280 tests, all passing**.
 
 | File | Covers | Tests |
 |---|---|---|
@@ -15,7 +17,7 @@
 | tests/unit/reachability.test.ts | reachability, depths, N/A case | 20 |
 | tests/unit/failures.test.ts | failure application | 5 |
 | tests/unit/validation.test.ts | `validateNetwork` | 8 |
-| tests/unit/stressTest.test.ts | stress test ranking | 8 |
+| tests/unit/stressTest.test.ts | stress test ranking, `splitCriticality` | 13 |
 | tests/unit/recovery.test.ts | link-budget recovery | 15 |
 | tests/unit/signalKit.test.ts | Last Signal Kit | 19 |
 | tests/unit/drills.test.ts | drills | 19 |
@@ -29,11 +31,21 @@
 | tests/unit/onlineStatus.test.ts | online status hook | 2 |
 | tests/unit/printView.test.tsx | print view | 4 |
 | tests/unit/drillPanel.test.tsx | drill panel | 3 |
+| tests/unit/appShell.test.tsx | app shell, navigation | 4 |
+| tests/unit/commandCenter.test.tsx | Command Center | 3 |
+| tests/unit/graphStatus.test.ts | graph node/edge status | 5 |
+| tests/unit/metricsDashboard.test.tsx | metrics dashboard | 4 |
+| tests/unit/networkGraph.test.tsx | network graph component | 4 |
+| tests/unit/personNode.test.tsx | person node | 4 |
+| tests/unit/revivalPage.test.tsx | Revival Engine page | 3 |
+| tests/unit/contrast.test.ts | WCAG contrast | 58 |
+| tests/unit/a11yLabels.test.tsx | accessible names | 10 |
+| tests/unit/keyboard.test.tsx | keyboard operation | 12 |
 | tests/properties/reachability.properties.test.ts | reachability invariants | 6 |
 | tests/properties/recovery.properties.test.ts | recovery invariants | 1 |
 | tests/properties/stressTest.properties.test.ts | stress test invariants | 1 |
 | tests/properties/jsonIO.properties.test.ts | export/import round trip | 1 |
-| **Total** | 22 files | **168** |
+| **Total** | 32 files | **280** |
 
 ## Property tests
 
@@ -49,29 +61,49 @@ All use fast-check with `seed: 42`, `numRuns: 100`.
 - Stress test: drop in [0,1], `newlyIsolated >= 0`, sorted by comparator, pure.
 - `parseImport(exportProject(p))` returns `p`.
 
+## Critical-member ranking
+
+`rankCriticalMembers` ranks every available person, coordinators included. `splitCriticality` (`src/engine/stressTest.ts`) partitions that ranking by role, order preserved, and computes the effect of every available coordinator being unavailable at once with `multiSourceBFS`. Ghost Scan shows "Coordinator failures" and "Member failures" tables plus a callout built from that result. Unit tests cover the partition, equality with a direct `multiSourceBFS`, a network with no coordinators, N/A reachability, and no mutation.
+
 ## Offline check
 
-`tests/unit/serviceWorker.test.ts` runs `public/sw.js` in a sandbox. The build writes `dist/sw-manifest.json` (version `6b89d114`) with these files:
+`tests/unit/serviceWorker.test.ts` runs `public/sw.js` in a sandbox. The latest build wrote `dist/sw-manifest.json` (version `21ca2efa`) listing 8 files: the main JS and CSS, both vendor JS chunks, the React Flow CSS, `/icons/favicon.svg`, `/index.html` and `/manifest.webmanifest`.
 
-- `/assets/index-B7dPORg-.js`
-- `/assets/index-CB_xSwkC.css`
-- `/icons/favicon.svg`
-- `/index.html`
-- `/manifest.webmanifest`
+## Dependency audit (task 49)
 
-## Latest results (2026-12-04)
+`npm audit --omit=dev`: **0 vulnerabilities** after the Zod upgrade below.
 
-- `npx tsc --noEmit`: exit 0, no errors.
-- `npx vitest --run`: 22 files passed, 168 tests passed, 19.22 s.
-- Engine hook command: 12 files, 111 tests passed, 11.59 s.
-- Task-complete hook command (`npm run typecheck && npm test`): exit 0, 22 files, 168 tests.
-- `npm run build`: succeeded in 5.31 s, 114 modules.
-  - `index.html` 0.59 kB, CSS 22.10 kB (gzip 5.00 kB), JS 515.09 kB (gzip 158.99 kB).
-  - Warning: a chunk is larger than 500 kB after minification.
+- **Production, before the fix:** one finding, `zod` 3.25.76, high, GHSA-mrhx-c7xc-m3w5 "Zod can exhaust memory while validating oversized constrained collections" (CWE-770, CVSS 7.5). Affected range `<4.6.6`. No patched 3.x exists (3.25.76 is the latest 3.x). The fix was semver-major (4.6.7).
+- **Zod decision:** upgraded to `zod@^4.6.7` (installed 4.6.7). The schemas use `z.string().datetime()`, `.strict()`, `z.enum`, `z.literal` and `z.array().max()`, all still supported. Typecheck, all tests (275 at the time) and the build passed with no schema or message changes, so the import limits and the error list in `parseImport` behave as before. The build prints two Rollup warnings about comment annotations inside `node_modules/zod/v4`; they do not affect output.
+- **Actual exposure of the old version:** Zod parses untrusted input in two places: JSON import (after the 1 MB size check, with `people` capped at 100 and `connections` at 500) and IndexedDB reads. The size check bounds the input, so the exposure was limited, but the upgrade removes the finding.
+- **Dev-only (`npm audit`, 13 total: 8 moderate, 2 high, 3 critical), not upgraded:**
+  - `vite` (high) and `esbuild` (moderate): dev-server issues. Fix is vite 8.
+  - `vitest` and `@vitest/ui` (critical), `tinypool` (critical), `vite-node` (moderate): test runner and UI server. Fix is vitest 5.
+  - `@typescript-eslint/*` and `minimatch` (moderate): lint tooling. Fix is typescript-eslint 8.
+  - None of these ship in the static bundle. `npm audit fix --force` was not run.
+
+## Latest results (task 49)
+
+- `npm run typecheck`: exit 0, no errors.
+- `npx vitest run`: 32 files, 280 tests passed.
+- `npm run build`: succeeded, 219 modules, no chunk-size warning.
+  - `vendor-react` 141.96 kB (gzip 45.49 kB), `vendor-reactflow` 144.43 kB (gzip 47.33 kB), `index` 293.19 kB (gzip 87.07 kB).
+  - CSS: `index` 22.99 kB, `vendor-reactflow` 7.04 kB.
+- Unused dependencies removed earlier: immer, uuid, @types/uuid, recharts.
 
 ## Known limitations
 
-- No real-browser or E2E testing. Playwright is not configured.
-- Print output and PWA install/offline behavior have not been verified manually in a browser.
-- The JS bundle exceeds the 500 kB warning threshold; no code splitting yet.
-- `npm audit` reports findings that have not been reviewed.
+- No undo/redo for graph edits.
+- No minimap. A duplicate `@reactflow/core` copy broke the React Flow `Controls` and `MiniMap`, so the graph uses custom zoom and fit buttons.
+- No Playwright or E2E tests. `@playwright/test` is listed in `package.json` but browsers are not installed and no specs exist.
+- UI tests run in jsdom only.
+- Not verified in a real browser: PWA install and offline behavior, print output, node dragging, screen readers.
+- Dev-tooling audit findings remain (see above).
+
+## Accessibility audit (task 39)
+
+Automated, in jsdom: `tests/unit/contrast.test.ts` (WCAG contrast of theme tokens and the text/background pairs used in `src/`, plus the global focus ring), `tests/unit/a11yLabels.test.tsx` (every button, input, select, textarea and link on all seven pages has a non-empty accessible name; visible text is contained in the aria-label), `tests/unit/keyboard.test.tsx` (skip link, sidebar, collapse, drawer, forms, failure toggles, Revival, Drill, print, and no unreplaced `outline-none`). axe-core is not installed, so names are computed directly.
+
+Keyboard model for the graph: React Flow nodes are focusable (`nodesFocusable`), but the People and Connections tables and the node inspector are the supported keyboard path for editing. React Flow's Space (pan) and Backspace/Delete (remove node) shortcuts are disabled so Space activates buttons and deletions go through the store.
+
+Not verifiable in jsdom: screen reader output, real browser focus rendering and `:focus-visible` heuristics, the mobile drawer's `visibility` rule (inside a media query), and keyboard interaction with React Flow nodes (focus, arrow-key moves).

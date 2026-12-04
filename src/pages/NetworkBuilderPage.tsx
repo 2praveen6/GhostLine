@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import type { ChannelType, Person } from '@/types'
 import { SAMPLE_SCENARIOS } from '@/scenarios'
-import { useNetworkStore, useValidation } from '@/store/networkStore'
+import { useGraphStatus, useNetworkStore, useValidation } from '@/store/networkStore'
+import { NetworkGraph } from '@/components/graph/NetworkGraph'
+import { NodeInspector } from '@/components/graph/NodeInspector'
+import { MetricCard } from '@/components/common/MetricCard'
+import { EmptyState } from '@/components/common/EmptyState'
 import {
   CHANNELS,
   btnClass,
@@ -21,7 +25,12 @@ export function NetworkBuilderPage() {
   const removePerson = useNetworkStore((s) => s.removePerson)
   const addConnection = useNetworkStore((s) => s.addConnection)
   const removeConnection = useNetworkStore((s) => s.removeConnection)
+  const movePerson = useNetworkStore((s) => s.movePerson)
+  const failures = useNetworkStore((s) => s.failures)
   const validation = useValidation()
+  const graphStatus = useGraphStatus()
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const selectedPerson = original.people.find((p) => p.id === selectedId) ?? null
 
   const [newName, setNewName] = useState('')
   const [newRole, setNewRole] = useState<Person['role']>('member')
@@ -62,14 +71,61 @@ export function NetworkBuilderPage() {
         </p>
       </section>
 
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Network summary">
+        <MetricCard label="People" value={String(original.people.length)} />
+        <MetricCard label="Connections" value={String(original.connections.length)} />
+        <MetricCard label="Backup links" value={String(original.connections.filter((c) => c.isBackup).length)} />
+        <MetricCard label="Validation issues" value={String(validation.issues.length)} tone={validation.valid ? 'good' : 'warn'} />
+      </dl>
+
+      <section className={sectionClass} aria-labelledby="graph-heading">
+        <h2 id="graph-heading" className="mb-2 text-lg font-semibold">
+          Network graph
+        </h2>
+        <p className="mb-2 text-xs text-slate-400">
+          Drag people to move them, drag from a bottom handle to a top handle to add a Phone
+          connection, or use the tables below for keyboard editing.
+        </p>
+        <NetworkGraph
+          network={original}
+          failures={failures}
+          failedConnectionIds={graphStatus.failedConnectionIds}
+          activeBackupIds={graphStatus.activeBackupIds}
+          highlightedConnectionIds={[]}
+          isolatedIds={[]}
+          statusById={graphStatus.statusById}
+          ariaLabel="Editable network graph"
+          editable
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onMovePerson={movePerson}
+          onConnectPeople={(f, t) => addConnection(f, t, 'Phone', false)}
+        />
+        {selectedPerson && (
+          <NodeInspector
+            person={selectedPerson}
+            connections={original.connections.filter(
+              (c) => c.from === selectedPerson.id || c.to === selectedPerson.id,
+            )}
+            nameOf={nameOf}
+            onUpdate={updatePerson}
+            onRemove={(id) => {
+              removePerson(id)
+              setSelectedId(null)
+            }}
+            onClose={() => setSelectedId(null)}
+          />
+        )}
+      </section>
+
       <section className={sectionClass} aria-labelledby="validation-heading">
         <h2 id="validation-heading" className="mb-2 text-lg font-semibold">
           Validation
         </h2>
         {validation.valid ? (
-          <p className="text-sm text-[#34D399]">No issues found.</p>
+          <p className="text-sm text-recover">No issues found.</p>
         ) : (
-          <ul className="list-disc pl-5 text-sm text-[#FBBF24]">
+          <ul className="list-disc pl-5 text-sm text-warn">
             {validation.issues.map((i, n) => (
               <li key={`${i.code}-${i.id}-${n}`}>{i.message}</li>
             ))}
@@ -81,6 +137,9 @@ export function NetworkBuilderPage() {
         <h2 id="people-heading" className="mb-2 text-lg font-semibold">
           People
         </h2>
+        {original.people.length === 0 && (
+          <EmptyState title="No people yet" text="Add a person below, or load a sample scenario." />
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">People in the network</caption>
@@ -95,8 +154,22 @@ export function NetworkBuilderPage() {
             </thead>
             <tbody>
               {original.people.map((p) => (
-                <tr key={p.id} className="border-t border-slate-700">
-                  <td className={tdClass}>{p.id}</td>
+                <tr
+                  key={p.id}
+                  aria-current={selectedId === p.id ? 'true' : undefined}
+                  className={`border-t border-slate-700 ${selectedId === p.id ? 'bg-slate-800' : ''}`}
+                  onClick={() => setSelectedId(p.id)}
+                >
+                  <td className={tdClass}>
+                    <button
+                      type="button"
+                      className="underline"
+                      aria-label={`${p.id}: select ${p.name} in graph`}
+                      onClick={() => setSelectedId(p.id)}
+                    >
+                      {p.id}
+                    </button>
+                  </td>
                   <td className={tdClass}>
                     <input
                       aria-label={`Name of ${p.id}`}
@@ -175,7 +248,7 @@ export function NetworkBuilderPage() {
           <button type="submit" className={btnClass}>Add person</button>
         </form>
         {personError && (
-          <p role="alert" className="mt-2 text-sm text-[#F87171]">{personError}</p>
+          <p role="alert" className="mt-2 text-sm text-fail">{personError}</p>
         )}
       </section>
 
@@ -183,6 +256,9 @@ export function NetworkBuilderPage() {
         <h2 id="connections-heading" className="mb-2 text-lg font-semibold">
           Connections
         </h2>
+        {original.connections.length === 0 && (
+          <EmptyState title="No connections yet" text="Add a connection below to define who contacts whom." />
+        )}
         <div className="max-h-96 overflow-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">Directed connections</caption>
@@ -269,7 +345,7 @@ export function NetworkBuilderPage() {
           </div>
           <button type="submit" className={btnClass}>Add connection</button>
         </form>
-        {connError && <p role="alert" className="mt-2 text-sm text-[#F87171]">{connError}</p>}
+        {connError && <p role="alert" className="mt-2 text-sm text-fail">{connError}</p>}
       </section>
     </div>
   )

@@ -18,6 +18,8 @@
 3. Revival engine: recovery under a link budget, revival scenarios.
 4. Persistence, PWA, print and drill: IndexedDB storage, autosave, JSON import/export, service worker and precache, print view, drills, Last Signal Kit.
 5. Correctness and hooks: property tests, validation docs, the two hooks below.
+6. UI shell and accessibility: app shell with sidebar and mobile drawer, Command Center with guided demo, metrics dashboard, graph legend and node inspector, then an accessibility pass (WCAG contrast test, accessible-name test, keyboard test). Added tests: appShell, commandCenter, graphStatus, metricsDashboard, networkGraph, personNode, revivalPage, contrast, a11yLabels, keyboard.
+7. Release audit (task 49): `npm audit` review and Zod 3 to 4.6.7 upgrade to clear the one production finding, `splitCriticality` with separate coordinator and member tables in Ghost Scan, documentation reconciled with `package.json` and the test run (32 files, 280 tests), a secrets and personal-data scan, and a release-scope check. Hooks were not changed.
 
 ## Hooks (`.kiro/hooks/`)
 

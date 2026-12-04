@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { rankCriticalMembers } from '@/engine/stressTest'
+import { rankCriticalMembers, splitCriticality } from '@/engine/stressTest'
+import { multiSourceBFS } from '@/engine/reachability'
 import type { Connection, FailureScenario, Network, Person } from '@/types'
 
 const person = (id: string, role: Person['role'] = 'member'): Person => ({
@@ -117,6 +118,59 @@ describe('rankCriticalMembers', () => {
     const fBefore = JSON.stringify(f)
     rankCriticalMembers(n, f)
     expect(JSON.stringify(n)).toBe(nBefore)
+    expect(JSON.stringify(f)).toBe(fBefore)
+  })
+})
+
+describe('splitCriticality', () => {
+  const twoCoord = net(
+    [person('C1', 'coordinator'), person('C2', 'coordinator'), person('A'), person('B'), person('D')],
+    [edge('C1', 'A'), edge('C2', 'B'), edge('A', 'D')],
+  )
+
+  it('partitions the ranking by role and preserves order', () => {
+    const ranked = rankCriticalMembers(twoCoord)
+    const s = splitCriticality(twoCoord)
+    const roles = new Map(twoCoord.people.map((p) => [p.id, p.role]))
+    expect(s.coordinators.every((m) => roles.get(m.personId) === 'coordinator')).toBe(true)
+    expect(s.members.every((m) => roles.get(m.personId) === 'member')).toBe(true)
+    expect(s.coordinators).toEqual(ranked.filter((m) => roles.get(m.personId) === 'coordinator'))
+    expect(s.members).toEqual(ranked.filter((m) => roles.get(m.personId) === 'member'))
+    expect(s.coordinators.length + s.members.length).toBe(ranked.length)
+  })
+
+  it('all-coordinators-lost matches a direct multiSourceBFS', () => {
+    const f: FailureScenario = { ...noFailures, unavailablePersonIds: ['D'] }
+    const s = splitCriticality(twoCoord, f)
+    const direct = multiSourceBFS(twoCoord, { ...f, unavailablePersonIds: ['D', 'C1', 'C2'] })
+    expect(s.allCoordinatorsLost.activeCoordinatorIds).toEqual(['C1', 'C2'])
+    expect(s.allCoordinatorsLost.reachabilityWithout).toBe(direct.reachability)
+    expect(s.allCoordinatorsLost.eligibleCount).toBe(direct.eligibleCount)
+    expect(s.allCoordinatorsLost.membersLost).toBe(direct.eligibleCount - direct.reachedCount)
+    expect(s.allCoordinatorsLost.membersLost).toBe(2)
+  })
+
+  it('handles a network with no coordinators', () => {
+    const n = net([person('A'), person('B')], [edge('A', 'B')])
+    const s = splitCriticality(n)
+    expect(s.coordinators).toEqual([])
+    expect(s.allCoordinatorsLost.activeCoordinatorIds).toEqual([])
+    expect(s.allCoordinatorsLost.membersLost).toBe(2)
+    expect(s.allCoordinatorsLost.eligibleCount).toBe(2)
+  })
+
+  it('returns N/A reachability when no members remain', () => {
+    const s = splitCriticality(net([person('C', 'coordinator')], []))
+    expect(s.allCoordinatorsLost.reachabilityWithout).toBeNull()
+    expect(s.allCoordinatorsLost.eligibleCount).toBe(0)
+  })
+
+  it('does not mutate its arguments', () => {
+    const f: FailureScenario = { ...noFailures, unavailablePersonIds: ['D'] }
+    const nBefore = JSON.stringify(twoCoord)
+    const fBefore = JSON.stringify(f)
+    splitCriticality(twoCoord, f)
+    expect(JSON.stringify(twoCoord)).toBe(nBefore)
     expect(JSON.stringify(f)).toBe(fBefore)
   })
 })

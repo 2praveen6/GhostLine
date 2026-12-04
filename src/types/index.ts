@@ -71,6 +71,19 @@ export interface CriticalMember {
   newlyIsolated: number
 }
 
+export interface CriticalitySplit {
+  coordinators: CriticalMember[]
+  members: CriticalMember[]
+  allCoordinatorsLost: {
+    activeCoordinatorIds: string[]
+    /** Null means N/A (no eligible members). */
+    reachabilityWithout: number | null
+    /** Eligible members that cannot be reached once every active coordinator is unavailable. */
+    membersLost: number
+    eligibleCount: number
+  }
+}
+
 // ─── Recovery ─────────────────────────────────────────────────────────────────
 
 export interface LabeledScenario {
@@ -303,4 +316,14 @@ export interface DiagnosisCheck {
   correct: string[]
   missed: string[]
   wrong: string[]
+}
+
+// ─── Graph visualization ──────────────────────────────────────────────────────
+
+export type GraphStatus = 'coordinator' | 'reached' | 'isolated' | 'unavailable'
+
+export interface GraphStatusResult {
+  statusById: Record<string, GraphStatus>
+  failedConnectionIds: string[]
+  activeBackupIds: string[]
 }

@@ -5,9 +5,9 @@ import { formatPercent } from '@/utils/format'
 const th = 'border border-slate-400 px-2 py-1 text-left font-semibold'
 const td = 'border border-slate-400 px-2 py-1 align-top'
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children, pageBreak = false }: { title: string; children: ReactNode; pageBreak?: boolean }) {
   return (
-    <section className="print-section mt-6" style={{ breakInside: 'avoid' }}>
+    <section className={`print-section mt-6${pageBreak ? ' print-break' : ''}`} style={{ breakInside: 'avoid' }}>
       <h2 className="mb-2 text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -18,7 +18,7 @@ export function PrintView({ kit }: { kit: SignalKit }) {
   const r = kit.resilience
   const depths = [...new Set(kit.routes.map((x) => x.depth))].sort((a, b) => a - b)
   return (
-    <article className="print-view rounded-lg bg-white p-6 text-black">
+    <article className="print-view mx-auto max-w-4xl rounded-lg bg-white p-8 text-black shadow-lg ring-1 ring-line">
       <header>
         <h1 className="text-2xl font-bold">{kit.title} – Last Signal Kit</h1>
         <p className="text-sm">Generated: {new Date(kit.generatedAt).toLocaleString()}</p>
@@ -92,7 +92,7 @@ export function PrintView({ kit }: { kit: SignalKit }) {
         )}
       </Section>
 
-      <Section title="Approved backup links">
+      <Section title="Approved backup links" pageBreak>
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr>

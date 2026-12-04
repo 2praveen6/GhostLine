@@ -3,6 +3,7 @@ import { useNetworkStore } from '@/store/networkStore'
 import {
   btnClass,
   btnDangerClass,
+  btnSecondaryClass,
   inputClass,
   sectionClass,
   tdClass,
@@ -10,6 +11,10 @@ import {
 } from '@/components/common/styles'
 import { SAMPLE_SCENARIOS } from '@/scenarios'
 import { exportFileName, exportProject, parseImport, readFileText } from '@/storage/jsonIO'
+import { Badge } from '@/components/common/Badge'
+import { EmptyState } from '@/components/common/EmptyState'
+import { StatusDot } from '@/components/common/StatusDot'
+import { Tooltip } from '@/components/common/Tooltip'
 import type { ProjectData } from '@/types'
 
 export function ProjectsPage() {
@@ -48,6 +53,15 @@ export function ProjectsPage() {
           : persistence.lastSavedAt
             ? `Saved at ${new Date(persistence.lastSavedAt).toLocaleTimeString()}`
             : 'Not saved yet'
+
+  const statusTone =
+    persistence.status === 'error'
+      ? 'bad'
+      : persistence.status === 'saved'
+        ? 'good'
+        : persistence.status === 'saving' || persistence.status === 'loading'
+          ? 'warn'
+          : 'neutral'
 
   const onSaveName = async (): Promise<void> => {
     if (!id) return
@@ -118,12 +132,15 @@ export function ProjectsPage() {
           </button>
         </div>
         {nameError && (
-          <p role="alert" className="mt-1 text-sm text-[#F87171]">
+          <p role="alert" className="mt-1 text-sm text-fail">
             {nameError}
           </p>
         )}
-        <p aria-live="polite" className="mt-2 text-sm text-slate-300">
-          {statusText}
+        <p
+          aria-live="polite"
+          className="mt-2 inline-flex items-center rounded-full border border-line bg-midnight px-3 py-1"
+        >
+          <StatusDot tone={statusTone} label={statusText} />
         </p>
       </section>
 
@@ -168,7 +185,7 @@ export function ProjectsPage() {
           </button>
         </form>
         {newError && (
-          <p role="alert" className="mt-1 text-sm text-[#F87171]">
+          <p role="alert" className="mt-1 text-sm text-fail">
             {newError}
           </p>
         )}
@@ -177,26 +194,33 @@ export function ProjectsPage() {
       <section className={sectionClass} aria-label="Saved projects">
         <h2 className="mb-2 text-lg font-semibold">Saved projects</h2>
         {listError && (
-          <p role="alert" className="mb-2 text-sm text-[#F87171]">
+          <p role="alert" className="mb-2 text-sm text-fail">
             {listError}
           </p>
         )}
         {renameError && (
-          <p role="alert" className="mb-2 text-sm text-[#F87171]">
+          <p role="alert" className="mb-2 text-sm text-fail">
             {renameError}
           </p>
         )}
+        {projects.length === 0 ? (
+          <EmptyState
+            title="No saved projects yet"
+            text="Create a project above or import a JSON file below."
+          />
+        ) : (
+        <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr>
-              <th className={thClass}>Name</th>
-              <th className={thClass}>Last updated</th>
-              <th className={thClass}>Actions</th>
+              <th scope="col" className={thClass}>Name</th>
+              <th scope="col" className={thClass}>Last updated</th>
+              <th scope="col" className={thClass}>Actions</th>
             </tr>
           </thead>
           <tbody>
             {projects.map((p) => (
-              <tr key={p.id} className="border-t border-slate-700">
+              <tr key={p.id} className="border-t border-line">
                 <td className={tdClass}>
                   {renameId === p.id ? (
                     <input
@@ -208,7 +232,11 @@ export function ProjectsPage() {
                   ) : (
                     <>
                       {p.name}
-                      {p.id === id ? ' (current)' : ''}
+                      {p.id === id && (
+                        <span className="ml-2">
+                          <Badge color="green">Current</Badge>
+                        </span>
+                      )}
                     </>
                   )}
                 </td>
@@ -218,6 +246,7 @@ export function ProjectsPage() {
                     type="button"
                     className={btnClass}
                     disabled={p.id === id}
+                    aria-label={`Open ${p.name}`}
                     onClick={() => void openProject(p.id).then(setListError)}
                   >
                     Open
@@ -226,6 +255,7 @@ export function ProjectsPage() {
                     <button
                       type="button"
                       className={btnClass}
+                      aria-label={`Save new name for ${p.name}`}
                       onClick={() =>
                         void renameProject(p.id, renameDraft).then((err) => {
                           setRenameError(err)
@@ -239,6 +269,7 @@ export function ProjectsPage() {
                     <button
                       type="button"
                       className={btnClass}
+                      aria-label={`Rename ${p.name}`}
                       onClick={() => {
                         setRenameId(p.id)
                         setRenameDraft(p.name)
@@ -251,6 +282,7 @@ export function ProjectsPage() {
                   <button
                     type="button"
                     className={btnDangerClass}
+                    aria-label={`Delete ${p.name}`}
                     onClick={() => {
                       if (window.confirm(`Delete project ${p.name}? This cannot be undone.`)) {
                         void removeProject(p.id)
@@ -264,13 +296,20 @@ export function ProjectsPage() {
             ))}
           </tbody>
         </table>
+        </div>
+        )}
       </section>
 
       <section className={sectionClass} aria-label="Export and import">
         <h2 className="mb-2 text-lg font-semibold">Export and import</h2>
-        <button type="button" className={btnClass} onClick={onExport}>
-          Export current project (JSON)
-        </button>
+        <p className="mb-2 text-sm text-slate-400">
+          Export downloads a JSON file you can keep or share. Import accepts JSON files up to 1 MB.
+        </p>
+        <Tooltip text="Download the current project as a JSON file.">
+          <button type="button" className={btnSecondaryClass} onClick={onExport}>
+            Export current project (JSON)
+          </button>
+        </Tooltip>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <label className="text-sm" htmlFor="import-file">
             Import project file
@@ -287,7 +326,7 @@ export function ProjectsPage() {
           />
         </div>
         {importErrors.length > 0 && (
-          <ul role="alert" className="mt-2 list-disc pl-5 text-sm text-[#F87171]">
+          <ul role="alert" className="mt-2 list-disc rounded-lg border border-fail bg-fail/10 p-3 pl-8 text-sm text-fail">
             {importErrors.map((m, i) => (
               <li key={i}>{m}</li>
             ))}

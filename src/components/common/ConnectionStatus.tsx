@@ -1,17 +1,20 @@
 import { useOnlineStatus } from '@/pwa/useOnlineStatus'
+import { StatusDot } from './StatusDot'
 
 export function ConnectionStatus() {
   const online = useOnlineStatus()
-  const color = online ? '#34D399' : '#FBBF24'
   return (
     <span
       role="status"
       aria-live="polite"
-      className="inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs"
-      style={{ color, borderColor: color }}
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 ${
+        online ? 'border-recover/60' : 'border-warn/60'
+      }`}
     >
-      <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
-      {online ? 'Online' : 'Offline — working from this device'}
+      <StatusDot
+        tone={online ? 'good' : 'warn'}
+        label={online ? 'Online' : 'Offline — working from this device'}
+      />
     </span>
   )
 }

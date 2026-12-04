@@ -8,10 +8,10 @@ interface BadgeProps {
 }
 
 const colorClass: Record<Color, string> = {
-  blue: 'bg-blue-500/20 text-blue-300',
-  green: 'bg-green-500/20 text-green-300',
-  yellow: 'bg-yellow-500/20 text-yellow-300',
-  red: 'bg-red-500/20 text-red-300',
+  blue: 'bg-violet/10 text-violet',
+  green: 'bg-recover/20 text-recover',
+  yellow: 'bg-warn/20 text-warn',
+  red: 'bg-fail/10 text-fail',
   gray: 'bg-slate-500/20 text-slate-300',
 }
 

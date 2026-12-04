@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DrillReport, DrillStep } from '@/types'
 import { DRILL_STEPS, checkDiagnosis } from '@/engine/drills'
 import { useDrillReport, useDrillStore } from '@/store/drillStore'
-import { btnClass, inputClass, sectionClass, tdClass, thClass } from '@/components/common/styles'
+import { btnClass, btnSecondaryClass, inputClass, sectionClass, tdClass, thClass } from '@/components/common/styles'
 import { formatPercent } from '@/utils/format'
 
 const STEP_LABEL: Record<DrillStep, string> = {
@@ -41,7 +41,7 @@ function FailureStep({ r }: { r: DrillReport }) {
   return (
     <div className="space-y-2 text-sm">
       <p>{r.failureDescription}</p>
-      {r.failureNote && <p className="text-[#FBBF24]">{r.failureNote}</p>}
+      {r.failureNote && <p className="text-warn">{r.failureNote}</p>}
       <p>Unavailable members: {names(r.failureDetail.unavailable)}</p>
       <p>
         Failed channels:{' '}
@@ -172,7 +172,7 @@ function DebriefStep({ r }: { r: DrillReport }) {
       </table>
       <p>Members restored: {names(r.debrief.membersRestored)}</p>
       <p>Members still unreached: {names(r.debrief.membersStillUnreached)}</p>
-      <p className="text-[#FBBF24]">Simulation only. Not a guarantee of real-world delivery.</p>
+      <p className="text-warn">Simulation only. Not a guarantee of real-world delivery.</p>
     </div>
   )
 }
@@ -211,8 +211,22 @@ export function DrillPanel() {
           <li
             key={s}
             aria-current={i === step ? 'step' : undefined}
-            className={`rounded px-2 py-1 ${i === step ? 'bg-[#A78BFA] text-[#090E19]' : 'bg-[#090E19] text-slate-300'}`}
+            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 ${
+              i === step
+                ? 'border-violet bg-violet text-midnight'
+                : i < step
+                  ? 'border-recover/50 bg-midnight text-recover'
+                  : 'border-line bg-midnight text-slate-300'
+            }`}
           >
+            <span
+              aria-hidden="true"
+              className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold ${
+                i === step ? 'bg-midnight text-violet' : 'bg-surface2'
+              }`}
+            >
+              {i < step ? '✓' : i + 1}
+            </span>
             {STEP_LABEL[s]}
           </li>
         ))}
@@ -221,8 +235,13 @@ export function DrillPanel() {
         Step {step + 1} of {DRILL_STEPS.length}: {STEP_LABEL[id]}
       </h3>
       {body[id]}
-      <div className="flex gap-2">
-        <button type="button" className={`${btnClass} disabled:opacity-40`} disabled={step === 0} onClick={back}>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={`${btnSecondaryClass} disabled:opacity-40`}
+          disabled={step === 0}
+          onClick={back}
+        >
           Back
         </button>
         <button
@@ -233,10 +252,10 @@ export function DrillPanel() {
         >
           Next
         </button>
-        <button type="button" className={btnClass} onClick={restart}>
+        <button type="button" className={btnSecondaryClass} onClick={restart}>
           Restart
         </button>
-        <button type="button" className={btnClass} onClick={exit}>
+        <button type="button" className={btnSecondaryClass} onClick={exit}>
           Exit
         </button>
       </div>

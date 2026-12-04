@@ -6,6 +6,7 @@ import type {
   ProjectData,
   ProjectSummary,
   CriticalMember,
+  CriticalitySplit,
   FailureScenario,
   Network,
   LabeledScenario,
@@ -14,13 +15,14 @@ import type {
   RecoveryPlan,
   ValidationResult,
   SignalKit,
+  GraphStatusResult,
 } from '@/types'
 import { buildSignalKit } from '@/engine/signalKit'
 import { EMPTY_FAILURES, isConnectionActive } from '@/engine/failures'
 import { communicationDepth, multiSourceBFS } from '@/engine/reachability'
 import { applyRecoveryPlan, computeRecoveryPlan } from '@/engine/recovery'
 import { buildScenarioOptions, pickScenarios } from './revivalScenarios'
-import { rankCriticalMembers } from '@/engine/stressTest'
+import { rankCriticalMembers, splitCriticality } from '@/engine/stressTest'
 import { validateNetwork } from '@/engine/validation'
 import { SAMPLE_SCENARIOS } from '@/scenarios'
 import {
@@ -34,6 +36,7 @@ import {
   setCurrentProjectId,
 } from '@/storage/projectStorage'
 import { ProjectNameSchema } from '@/schemas'
+import { computeGraphStatus, withPersonMoved } from './graphStatus'
 
 export const MAX_PEOPLE = 100
 export const MAX_CONNECTIONS = 500
@@ -89,6 +92,7 @@ interface NetworkState {
   revivalBase: Network | null
   setBackupBudget: (n: number) => void
   toggleScenarioKey: (key: string) => void
+  setScenarioKeys: (keys: string[]) => void
   applyRecommendations: (connectionIds: string[]) => void
   undoRevival: () => void
   resetRevival: () => void
@@ -96,6 +100,7 @@ interface NetworkState {
   addPerson: (name: string, role: Person['role']) => string | null
   updatePerson: (id: string, patch: Partial<Pick<Person, 'name' | 'role' | 'available'>>) => void
   removePerson: (id: string) => void
+  movePerson: (id: string, position: { x: number; y: number }) => void
   addConnection: (
     from: string,
     to: string,
@@ -288,6 +293,8 @@ export const useNetworkStore = create<NetworkState>((set, get) => {
   toggleScenarioKey: (key) =>
     set((s) => ({ selectedScenarioKeys: toggle(s.selectedScenarioKeys, key) })),
 
+  setScenarioKeys: (keys) => set({ selectedScenarioKeys: [...keys] }),
+
   applyRecommendations: (connectionIds) =>
     set((s) => {
       if (connectionIds.length === 0) return {}
@@ -345,6 +352,12 @@ export const useNetworkStore = create<NetworkState>((set, get) => {
         people: s.original.people.map((p) => (p.id === id ? { ...p, ...patch } : p)),
       },
     })),
+
+  movePerson: (id, position) =>
+    set((s) => {
+      const next = withPersonMoved(s.original, id, position)
+      return next === s.original ? {} : { original: next }
+    }),
 
   removePerson: (id) =>
     set((s) => {
@@ -444,6 +457,23 @@ export function useScanResult(): ScanResult {
   }, [original, failures])
 }
 
+export interface GraphStatusOptions {
+  failures?: FailureScenario
+  activeBackupIds?: readonly string[]
+}
+
+/** Per-node statuses and failed/active link ids from the engine for the current network. */
+export function useGraphStatus(options?: GraphStatusOptions): GraphStatusResult {
+  const original = useNetworkStore((s) => s.original)
+  const storeFailures = useNetworkStore((s) => s.failures)
+  const failures = options?.failures ?? storeFailures
+  const activeBackupIds = options?.activeBackupIds
+  return useMemo(
+    () => computeGraphStatus(original, failures, activeBackupIds),
+    [original, failures, activeBackupIds],
+  )
+}
+
 export function useCriticalMembers(limit = 10): CriticalMember[] {
   const original = useNetworkStore((s) => s.original)
   const failures = useNetworkStore((s) => s.failures)
@@ -451,6 +481,12 @@ export function useCriticalMembers(limit = 10): CriticalMember[] {
     () => rankCriticalMembers(original, failures).slice(0, limit),
     [original, failures, limit],
   )
+}
+
+export function useCriticality(): CriticalitySplit {
+  const original = useNetworkStore((s) => s.original)
+  const failures = useNetworkStore((s) => s.failures)
+  return useMemo(() => splitCriticality(original, failures), [original, failures])
 }
 
 // ─── Revival Engine selectors ────────────────────────────────────────────────

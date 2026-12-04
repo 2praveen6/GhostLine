@@ -4,11 +4,16 @@ import {
   useRevivalView,
   useScenarioOptions,
 } from '@/store/networkStore'
-import { btnClass, inputClass, sectionClass } from '@/components/common/styles'
+import { btnSecondaryClass, inputClass, sectionClass } from '@/components/common/styles'
+import { Button } from '@/components/common/Button'
+import { Tooltip } from '@/components/common/Tooltip'
 import { NetworkGraph } from '@/components/graph/NetworkGraph'
-import { RecoveryPanel, STOP_REASON_TEXT } from '@/components/simulation/RecoveryPanel'
-
-const pct = (v: number | null): string => (v === null ? 'N/A' : `${(v * 100).toFixed(1)}%`)
+import { MetricsDashboard } from '@/components/metrics/MetricsDashboard'
+import {
+  RecoveryCallouts,
+  RecoveryPanel,
+  STOP_REASON_TEXT,
+} from '@/components/simulation/RecoveryPanel'
 
 export function RevivalEnginePage() {
   const original = useNetworkStore((s) => s.original)
@@ -27,23 +32,13 @@ export function RevivalEnginePage() {
 
   const nameOf = (id: string): string => original.people.find((p) => p.id === id)?.name ?? id
   const first = plan.outcomes[0]
-  const newlyReached = plan.outcomes.reduce((a, o) => a + (o.recoveredReached - o.baselineReached), 0)
+  const newlyReachedNames = [
+    ...new Set(plan.steps.flatMap((s) => Object.values(s.newlyReachedByScenario).flat())),
+  ].map(nameOf)
   const worstLabel = plan.recovered.worstScenarioId
     ? plan.outcomes.find((o) => o.scenarioId === plan.recovered.worstScenarioId)?.label ?? ''
     : ''
   const recommendedIds = plan.steps.map((s) => s.connectionId)
-
-  const cards: Array<[string, string]> = [
-    ['Baseline reachability', first ? pct(first.baselineReachability) : 'N/A'],
-    ['Recovered reachability', first ? pct(first.recoveredReachability) : 'N/A'],
-    ['Average resilience', `${pct(plan.baseline.average)} → ${pct(plan.recovered.average)}`],
-    [
-      `Worst case${worstLabel ? ` (${worstLabel})` : ''}`,
-      `${pct(plan.baseline.worst)} → ${pct(plan.recovered.worst)}`,
-    ],
-    ['Members newly reached (all scenarios)', String(newlyReached)],
-    ['Status', STOP_REASON_TEXT[plan.stopReason]],
-  ]
 
   const summary = (r: { reachedCount: number; eligibleCount: number }): string =>
     `${r.reachedCount} of ${r.eligibleCount} members reached`
@@ -59,30 +54,46 @@ export function RevivalEnginePage() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-[#FBBF24]">
+      <p className="text-sm text-warn">
         Simulation only. Recommendations use only backup links you marked as permitted. Not a
         guarantee of real-world delivery.
       </p>
 
       <section className={sectionClass} aria-labelledby="revival-controls">
         <h2 id="revival-controls" className="mb-3 text-lg font-semibold">Controls</h2>
-        <div className="mb-4 flex items-center gap-2">
-          <label htmlFor="budget" className="text-sm">Backup link budget</label>
-          <button type="button" className={btnClass} aria-label="Decrease budget" onClick={() => setBudget(budget - 1)}>
-            −
-          </button>
-          <input
-            id="budget"
-            type="number"
-            min={0}
-            max={500}
-            value={budget}
-            onChange={(e) => setBudget(Number(e.target.value))}
-            className={`${inputClass} w-20`}
-          />
-          <button type="button" className={btnClass} aria-label="Increase budget" onClick={() => setBudget(budget + 1)}>
-            +
-          </button>
+        <div className="mb-4">
+          <div className="flex items-center gap-2">
+            <label htmlFor="budget" className="text-sm font-medium">Backup link budget</label>
+            <button
+              type="button"
+              className={btnSecondaryClass}
+              aria-label="Decrease budget"
+              onClick={() => setBudget(budget - 1)}
+            >
+              −
+            </button>
+            <input
+              id="budget"
+              type="number"
+              min={0}
+              max={500}
+              value={budget}
+              onChange={(e) => setBudget(Number(e.target.value))}
+              className={`${inputClass} w-20 text-center`}
+              aria-describedby="budget-hint"
+            />
+            <button
+              type="button"
+              className={btnSecondaryClass}
+              aria-label="Increase budget"
+              onClick={() => setBudget(budget + 1)}
+            >
+              +
+            </button>
+          </div>
+          <p id="budget-hint" className="mt-1 text-xs text-slate-400">
+            The most backup links the plan may recommend (0 to 500).
+          </p>
         </div>
         <fieldset>
           <legend className="mb-1 text-sm font-semibold text-slate-300">Failure scenarios</legend>
@@ -95,24 +106,26 @@ export function RevivalEnginePage() {
         </fieldset>
       </section>
 
-      <section className={sectionClass} aria-labelledby="revival-summary">
-        <h2 id="revival-summary" className="mb-3 text-lg font-semibold">Summary</h2>
-        <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          {cards.map(([label, value]) => (
-            <div key={label} className="rounded border border-slate-700 p-2">
-              <dt className="text-xs text-slate-400">{label}</dt>
-              <dd className="text-lg font-semibold text-[#34D399]">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      <MetricsDashboard
+        baselineReachability={first ? first.baselineReachability : null}
+        recoveredReachability={first ? first.recoveredReachability : null}
+        newlyReachedNames={newlyReachedNames}
+        averageBaseline={plan.baseline.average}
+        averageRecovered={plan.recovered.average}
+        worstBaseline={plan.baseline.worst}
+        worstRecovered={plan.recovered.worst}
+        worstScenarioLabel={worstLabel}
+        stopReasonText={STOP_REASON_TEXT[plan.stopReason]}
+      />
+
+      <RecoveryCallouts plan={plan} />
 
       <section className={sectionClass} aria-labelledby="revival-graphs">
         <h2 id="revival-graphs" className="mb-1 text-lg font-semibold">Network comparison</h2>
         <p className="mb-3 text-xs text-slate-400">
           Scenario shown: {view.label ?? 'none selected'}
         </p>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <h3 className="mb-1 text-sm font-semibold">Original</h3>
             <NetworkGraph
@@ -123,11 +136,13 @@ export function RevivalEnginePage() {
               highlightedConnectionIds={[]}
               isolatedIds={view.baseline.isolated}
               ariaLabel="Original network graph"
+              showSummary={false}
+              showLegend={false}
             />
             <p className="mt-1 text-sm">{summary(view.baseline)}</p>
           </div>
           <div>
-            <h3 className="mb-1 text-sm font-semibold">Recovered</h3>
+            <h3 className="mb-1 text-sm font-semibold">With recommended backups</h3>
             <NetworkGraph
               network={original}
               failures={view.failures}
@@ -136,27 +151,51 @@ export function RevivalEnginePage() {
               highlightedConnectionIds={recommendedIds}
               isolatedIds={view.recovered.isolated}
               ariaLabel="Recovered network graph"
+              showSummary={false}
             />
             <p className="mt-1 text-sm">{summary(view.recovered)}</p>
           </div>
         </div>
       </section>
 
-      <div className="flex gap-2">
-        <button
-          type="button"
-          className={`${btnClass} disabled:opacity-40`}
-          disabled={plan.steps.length === 0}
-          onClick={() => apply(recommendedIds)}
+      <div className="flex flex-wrap gap-2">
+        <Tooltip
+          text={
+            plan.steps.length === 0
+              ? 'Disabled: there are no recommended links to apply.'
+              : 'Add the recommended backup links to your network. You can undo this.'
+          }
         >
-          Apply recommendations
-        </button>
-        <button type="button" className={`${btnClass} disabled:opacity-40`} disabled={history.length === 0} onClick={undo}>
-          Undo
-        </button>
-        <button type="button" className={`${btnClass} disabled:opacity-40`} disabled={base === null} onClick={reset}>
-          Reset
-        </button>
+          <Button
+            variant="primary"
+            disabled={plan.steps.length === 0}
+            onClick={() => apply(recommendedIds)}
+          >
+            Apply recommendations
+          </Button>
+        </Tooltip>
+        <Tooltip
+          text={
+            history.length === 0
+              ? 'Disabled: nothing has been applied yet.'
+              : 'Revert the most recent application.'
+          }
+        >
+          <Button variant="secondary" disabled={history.length === 0} onClick={undo}>
+            Undo
+          </Button>
+        </Tooltip>
+        <Tooltip
+          text={
+            base === null
+              ? 'Disabled: no recommendations have been applied.'
+              : 'Return to the network from before any recommendation was applied.'
+          }
+        >
+          <Button variant="ghost" disabled={base === null} onClick={reset}>
+            Reset
+          </Button>
+        </Tooltip>
       </div>
 
       <RecoveryPanel plan={plan} nameOf={nameOf} />

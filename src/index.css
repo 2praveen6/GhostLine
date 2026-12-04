@@ -6,7 +6,28 @@
   font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
   line-height: 1.5;
   font-weight: 400;
+  font-size: 14px;
   color-scheme: dark;
+}
+
+h1, h2, h3 { letter-spacing: -0.01em; }
+
+/* Tabular numbers for metrics */
+dd, .tabular { font-variant-numeric: tabular-nums; }
+
+/* Visible keyboard focus on every interactive element */
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible,
+textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid #A78BFA;
+  outline-offset: 2px;
+}
+
+/* Off-canvas mobile drawer: hide from keyboard and assistive tech while closed. */
+@media (max-width: 767px) {
+  #app-sidebar[data-drawer-open="false"] {
+    visibility: hidden;
+    transition: transform 150ms, visibility 0s linear 150ms;
+  }
 }
 
 * {
@@ -30,14 +51,28 @@ html, body, #root {
 @page { margin: 15mm; }
 
 @media print {
-  html, body, #root, .bg-\[\#090E19\] {
+  html, body, #root, .bg-\[\#090E19\], .bg-midnight {
     background: #fff !important;
     color: #000 !important;
   }
-  .no-print, header.no-print, nav.no-print, button { display: none !important; }
+  .no-print, header.no-print, nav.no-print, aside.no-print, button { display: none !important; }
+  .app-content { margin-left: 0 !important; }
   .print-only { display: block !important; }
   main { max-width: none !important; padding: 0 !important; }
-  .print-view { padding: 0 !important; border-radius: 0 !important; }
+  .print-view {
+    padding: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .print-view *, .print-view *::before { background: transparent !important; color: #000 !important; }
+  .print-view .print-break { break-before: page; page-break-before: always; }
+  .print-view h2 { break-after: avoid; page-break-after: avoid; }
+  [role="tooltip"], [aria-label="Guided demo"], a[href="#main-content"] { display: none !important; }
   .print-view table { border-collapse: collapse; width: 100%; }
   .print-view th, .print-view td { border: 1px solid #000 !important; }
   .print-view section, .print-view tr, .print-view footer {
