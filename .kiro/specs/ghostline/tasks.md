@@ -36,11 +36,11 @@ GhostLine is a browser-only emergency communication planning tool. The implement
   - Call `multisourceBFS`, compute the fraction of non-source non-failed persons reached, guard for empty-source (return 0) and zero-denominator (return 1), and round to four decimal places.
   - _Requirements: R2.3, R2.4, R2.5, R2.6_
 
-- [ ]* 6. Write unit tests for reachability (`tests/unit/reachability.test.ts`)
+- [x]* 6. Write unit tests for reachability (`tests/unit/reachability.test.ts`)
   - Cover empty graph, single node, fully-connected graph, disconnected components, all-failed graph, no-source, and zero-non-source-denominator cases.
   - _Requirements: R2.2, R2.3, R2.4, R2.5, R2.6_
 
-- [ ]* 7. Write property tests for reachability (`tests/properties/reachability.properties.test.ts`)
+- [x]* 7. Write property tests for reachability (`tests/properties/reachability.properties.test.ts`)
   - Use `fast-check` with ≥100 iterations to verify monotone coverage (CP-2A), BFS completeness (CP-2B), and range invariant (CP-2C) for arbitrary trees and source sets.
   - _Requirements: CP-2A, CP-2B, CP-2C_
 
@@ -74,11 +74,11 @@ GhostLine is a browser-only emergency communication planning tool. The implement
   - Compute baseline reachability, then for each non-failed non-source person clone the tree, mark it failed, recompute reachability, record `criticalityScore = baseline − result`, and return the list sorted descending by score with lexicographic tie-breaking on person ID.
   - _Requirements: R4.1, R4.2, R4.3, R4.4_
 
-- [ ]* 13. Write unit tests for stress test (`tests/unit/stressTest.test.ts`)
+- [x]* 13. Write unit tests for stress test (`tests/unit/stressTest.test.ts`)
   - Test empty-eligible-persons returns `[]`, single-person graph, sources-only graph, and correct descending sort with lexicographic tie-break.
   - _Requirements: R4.1, R4.3, R4.4_
 
-- [ ]* 14. Write property tests for stress test (`tests/properties/stressTest.properties.test.ts`)
+- [x]* 14. Write property tests for stress test (`tests/properties/stressTest.properties.test.ts`)
   - Use `fast-check` to assert that every criticality score is ≥ 0 (CP-4A) and ≤ baseline reachability (CP-4B) across arbitrary trees and source sets.
   - _Requirements: CP-4A, CP-4B_
 
@@ -138,15 +138,15 @@ GhostLine is a browser-only emergency communication planning tool. The implement
 ### Phase 8 — Persistence
 *Implements IndexedDB-backed storage and JSON export/import with full Zod validation on every read path (CP-8A).*
 
-- [ ] 24. Implement `scenarioStorage` (`src/storage/scenarioStorage.ts`)
+- [x] 24. Implement `scenarioStorage` (`src/storage/scenarioStorage.ts`)
   - Use `idb` to create `ghostline-db` v1 with a `scenarios` object store, and implement `listScenarios`, `loadScenario`, `saveScenario`, and `deleteScenario`, calling `ScenarioSchema.safeParse` on every read and logging Zod errors + returning `null` on failure.
   - _Requirements: R8.1, R8.5_
 
-- [ ] 25. Implement `jsonIO` (`src/storage/jsonIO.ts`)
+- [x] 25. Implement `jsonIO` (`src/storage/jsonIO.ts`)
   - Implement `exportScenario` (JSON.stringify with 2-space indent, filename derived from scenario name) and `importScenario` (JSON.parse in try/catch then `ScenarioSchema.safeParse`, returning `null` on any failure).
   - _Requirements: R8.3, R8.4_
 
-- [ ]* 26. Write property tests for JSON round-trip (`tests/properties/jsonIO.properties.test.ts`)
+- [x]* 26. Write property tests for JSON round-trip (`tests/properties/jsonIO.properties.test.ts`)
   - Use `fast-check` to generate arbitrary valid `Scenario` objects and assert that `importScenario(exportScenario(S))` returns a structurally equivalent scenario (CP-8A).
   - _Requirements: CP-8A_
 
@@ -241,15 +241,15 @@ GhostLine is a browser-only emergency communication planning tool. The implement
 ### Phase 15 — P1 Tasks (Optional)
 *Progressive enhancement features: offline PWA, printable plans, guided drills.*
 
-- [ ]* 41. Register service worker for offline PWA (`public/sw.js`, `vite.config.ts`)
+- [x]* 41. Register service worker for offline PWA (`public/sw.js`, `vite.config.ts`)
   - Configure Vite PWA plugin to generate a service worker that caches all static assets and serves them when offline.
   - _Requirements: R10.1, R10.2, R10.3_
 
-- [ ]* 42. Implement printable communication plan view (`src/components/common/PrintView.tsx`)
+- [x]* 42. Implement printable communication plan view (`src/components/common/PrintView.tsx`)
   - Render a print-friendly list of persons grouped by tree level from each source with channel types, applying CSS print media styles that suppress canvas and navigation chrome.
   - _Requirements: R11.1, R11.2_
 
-- [ ]* 43. Implement guided simulation drill module (`src/engine/drills.ts`, `src/components/simulation/DrillPanel.tsx`)
+- [x]* 43. Implement guided simulation drill module (`src/engine/drills.ts`, `src/components/simulation/DrillPanel.tsx`)
   - Define three pre-scripted drills (single-point failure, channel outage, cascading failure) as step sequences, and render a panel that applies each step, prompts the user to continue, and shows a reachability summary at the end.
   - _Requirements: R12.1, R12.2, R12.3_
 
@@ -269,6 +269,15 @@ GhostLine is a browser-only emergency communication planning tool. The implement
 - [ ]* 46. Write property tests for CSV round-trip (`tests/properties/csvIO.properties.test.ts`)
   - Use `fast-check` to generate arbitrary sets of valid `Person` records and assert that export-then-import yields a structurally equivalent set (CP-P2A).
   - _Requirements: CP-P2A_
+
+---
+
+### Phase 17 — Verification and Kiro Automation
+*Configures Kiro hooks for focused testing and records actual validation results.*
+
+- [x] 47. Configure Kiro hooks and update validation docs (`.kiro/hooks/`, `docs/validation.md`, `docs/kiro-usage.md`)
+  - Add a file-edit hook that runs focused engine tests when `src/engine/**` changes, a post-task hook that runs typecheck and the full test suite, and update the validation and Kiro usage docs with actual results.
+  - _Requirements: R2.2, R3.1, R5.2, R8.4_
 
 ---
 
@@ -310,7 +319,8 @@ GhostLine is a browser-only emergency communication planning tool. The implement
     { "id": 21, "tasks": ["40"] },
     { "id": 22, "tasks": ["41", "42", "43"] },
     { "id": 23, "tasks": ["44", "45"] },
-    { "id": 24, "tasks": ["46"] }
+    { "id": 24, "tasks": ["46"] },
+    { "id": 25, "tasks": ["47"] }
   ]
 }
 ```

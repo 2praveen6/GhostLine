@@ -1,25 +1,36 @@
 import { useState } from 'react'
+import { ProjectsPage } from '@/pages/ProjectsPage'
 import { NetworkBuilderPage } from '@/pages/NetworkBuilderPage'
 import { GhostScanPage } from '@/pages/GhostScanPage'
 import { RevivalEnginePage } from '@/pages/RevivalEnginePage'
+import { LastSignalKitPage } from '@/pages/LastSignalKitPage'
+import { ConnectionStatus } from '@/components/common/ConnectionStatus'
 
-type Tab = 'builder' | 'scan' | 'revival'
+import { DrillPage } from '@/pages/DrillPage'
+
+type Tab = 'projects' | 'builder' | 'scan' | 'revival' | 'kit' | 'drill'
 
 const TABS: Array<{ id: Tab; label: string }> = [
+  { id: 'projects', label: 'Projects' },
   { id: 'builder', label: 'Network Builder' },
   { id: 'scan', label: 'Ghost Scan' },
   { id: 'revival', label: 'Revival Engine' },
+  { id: 'kit', label: 'Last Signal Kit' },
+  { id: 'drill', label: 'Drill' },
 ]
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('builder')
   return (
     <div className="min-h-full bg-[#090E19] text-slate-100">
-      <header className="border-b border-slate-700 px-6 py-3">
-        <h1 className="text-xl font-bold text-[#A78BFA]">GhostLine</h1>
-        <p className="text-xs text-slate-400">Emergency communication planning (simulation only)</p>
+      <header className="no-print flex items-center justify-between border-b border-slate-700 px-6 py-3">
+        <div>
+          <h1 className="text-xl font-bold text-[#A78BFA]">GhostLine</h1>
+          <p className="text-xs text-slate-400">Emergency communication planning (simulation only)</p>
+        </div>
+        <ConnectionStatus />
       </header>
-      <nav aria-label="Main" className="flex gap-2 border-b border-slate-700 px-6 py-2">
+      <nav aria-label="Main" className="no-print flex gap-2 border-b border-slate-700 px-6 py-2">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -35,7 +46,7 @@ export default function App() {
         ))}
       </nav>
       <main className="mx-auto max-w-7xl p-6">
-        {tab === 'builder' ? <NetworkBuilderPage /> : tab === 'scan' ? <GhostScanPage /> : <RevivalEnginePage />}
+        {tab === 'projects' ? <ProjectsPage /> : tab === 'builder' ? <NetworkBuilderPage /> : tab === 'scan' ? <GhostScanPage /> : tab === 'revival' ? <RevivalEnginePage /> : tab === 'drill' ? <DrillPage /> : <LastSignalKitPage />}
       </main>
     </div>
   )

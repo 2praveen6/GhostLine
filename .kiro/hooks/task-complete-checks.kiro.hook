@@ -1,0 +1,11 @@
+{
+  "enabled": true,
+  "name": "Task complete checks",
+  "description": "Runs typecheck and the full test suite after a spec task finishes. Read-only: no files are written and no agent is called.",
+  "version": "1",
+  "when": { "type": "postTaskExecution" },
+  "then": {
+    "type": "runCommand",
+    "command": "npm run typecheck && npm test"
+  }
+}

@@ -139,6 +139,52 @@ export interface RecoveryPlan {
     | 'NO_SCENARIOS'
 }
 
+// ─── Last Signal Kit ──────────────────────────────────────────────────────────
+
+export interface SignalKitRoute {
+  personId: string
+  name: string
+  depth: number
+  contactedBy: string[]
+  channels: ChannelType[]
+}
+
+export interface SignalKitBackup {
+  id: string
+  fromName: string
+  toName: string
+  channel: ChannelType
+  recommended: boolean
+}
+
+export interface SignalKitScenarioResult {
+  label: string
+  baselineReachability: number | null
+  recoveredReachability: number | null
+  unrecoverable: string[]
+}
+
+export interface SignalKit {
+  title: string
+  generatedAt: string
+  coordinators: Array<{ id: string; name: string; available: boolean }>
+  routes: SignalKitRoute[]
+  unreachedAtBaseline: string[]
+  approvedBackups: SignalKitBackup[]
+  resilience: {
+    baselineReachability: number | null
+    recoveredReachability: number | null
+    averageBaseline: number | null
+    averageRecovered: number | null
+    worstBaseline: number | null
+    worstRecovered: number | null
+    worstScenarioLabel: string | null
+    scenarios: SignalKitScenarioResult[]
+  }
+  criticalMembers: CriticalMember[]
+  limitations: string[]
+}
+
 // ─── Notifications ────────────────────────────────────────────────────────────
 
 export interface Notification {
@@ -146,4 +192,115 @@ export interface Notification {
   message: string
   severity: 'error' | 'warning' | 'info'
   timestamp: number
+}
+
+// ─── Projects and export files ────────────────────────────────────────────────
+
+export interface Project {
+  id: string
+  name: string
+  network: Network
+  failures: FailureScenario
+  backupBudget: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ProjectData {
+  name: string
+  network: Network
+  failures: FailureScenario
+  backupBudget: number
+}
+
+export interface ExportFile {
+  format: 'ghostline-network'
+  version: 1
+  exportedAt: string
+  project: ProjectData
+}
+
+export type ProjectSummary = Pick<Project, 'id' | 'name' | 'updatedAt'>
+
+// ─── Guided drills ────────────────────────────────────────────────────────────
+
+export type DrillStep = 'brief' | 'failure' | 'diagnose' | 'revive' | 'debrief'
+
+export interface DrillDefinition {
+  id: string
+  title: string
+  scenarioId: string
+  intro: string
+  failure: {
+    description: string
+    /** Deterministically derives the failure from the network using engine output. */
+    pick: (network: Network) => FailureScenario
+  }
+}
+
+export interface NamedMember {
+  id: string
+  name: string
+}
+
+export interface DrillReviveStep {
+  connectionId: string
+  fromName: string
+  toName: string
+  channel: ChannelType
+  gain: number
+  newlyReached: NamedMember[]
+}
+
+export interface DrillReport {
+  drillId: string
+  title: string
+  intro: string
+  scenarioId: string
+  scenarioName: string
+  failureDescription: string
+  /** Set when the failure pick produced nothing and EMPTY_FAILURES was used. */
+  failureNote: string | null
+  failures: FailureScenario
+  /** Fresh copy of the sample network (never the user's project network). */
+  network: Network
+  brief: {
+    peopleCount: number
+    coordinatorCount: number
+    eligibleCount: number
+    baselineReachability: number | null
+    baselineDepth: number | null
+  }
+  failureDetail: {
+    unavailable: NamedMember[]
+    failedChannels: ChannelType[]
+  }
+  diagnosis: {
+    isolated: NamedMember[]
+    lostMembers: NamedMember[]
+    depthBefore: number | null
+    depthAfter: number | null
+    reachabilityAfter: number | null
+    topCritical: CriticalMember[]
+  }
+  revive: {
+    budget: number
+    steps: DrillReviveStep[]
+    recoveredReachability: number | null
+    unrecoverable: NamedMember[]
+    stopReason: RecoveryPlan['stopReason']
+  }
+  debrief: {
+    baseline: number | null
+    afterFailure: number | null
+    recovered: number | null
+    membersRestored: NamedMember[]
+    membersStillUnreached: NamedMember[]
+  }
+}
+
+export interface DiagnosisCheck {
+  correct: string[]
+  missed: string[]
+  wrong: string[]
 }

@@ -93,6 +93,20 @@ describe('rankCriticalMembers', () => {
     expect(r.map((m) => m.personId)).toEqual(['C', 'B', 'M', 'Z'])
   })
 
+  it('hand-computed partial drop on a tree with a leaf branch', () => {
+    // C->A, A->B, A->D, C->E. Eligible = 4.
+    const n = net(
+      [person('C', 'coordinator'), person('A'), person('B'), person('D'), person('E')],
+      [edge('C', 'A'), edge('A', 'B'), edge('A', 'D'), edge('C', 'E')],
+    )
+    const byId = Object.fromEntries(rankCriticalMembers(n).map((m) => [m.personId, m]))
+    expect(byId.A.newlyIsolated).toBe(2)
+    expect(byId.A.drop).toBeCloseTo(2 / 3) // denominator = 4 eligible - A itself
+    expect(byId.A.reachabilityWithout).toBeCloseTo(1 / 3)
+    expect(byId.E.newlyIsolated).toBe(0)
+    expect(byId.E.reachabilityWithout).toBe(1)
+  })
+
   it('does not mutate inputs', () => {
     const n = net(
       [person('C', 'coordinator'), person('A'), person('B')],

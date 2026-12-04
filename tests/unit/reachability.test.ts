@@ -150,6 +150,58 @@ describe('multiSourceBFS', () => {
     expect(multiSourceBFS(n).reached).toEqual([])
   })
 
+  it('directed: A→B reaches B but B→A does not reach A', () => {
+    const forward = net([person('A', 'coordinator'), person('B')], [conn('1', 'A', 'B')])
+    expect(multiSourceBFS(forward).reached).toEqual(['B'])
+    const backward = net([person('B', 'coordinator'), person('A')], [conn('1', 'A', 'B')])
+    expect(multiSourceBFS(backward).reached).toEqual([])
+  })
+
+  it('multiple coordinators: union of reach, depth is the minimum over sources', () => {
+    const n = net(
+      [person('c1', 'coordinator'), person('c2', 'coordinator'), person('a'), person('b'), person('t')],
+      [conn('1', 'c1', 'a'), conn('2', 'a', 't'), conn('3', 'c2', 'b'), conn('4', 'b', 't'), conn('5', 'c2', 'a')],
+    )
+    const r = multiSourceBFS(n)
+    expect(r.sources).toEqual(['c1', 'c2'])
+    expect(r.reached).toEqual(['a', 'b', 't'])
+    expect(r.depth).toEqual({ c1: 0, c2: 0, a: 1, b: 1, t: 2 })
+  })
+
+  it('cycle with a failed channel on the only entry isolates the whole cycle once', () => {
+    const n = net(
+      [person('c', 'coordinator'), person('a'), person('b'), person('d')],
+      [conn('1', 'c', 'a', 'SMS'), conn('2', 'a', 'b'), conn('3', 'b', 'd'), conn('4', 'd', 'a')],
+    )
+    const r = multiSourceBFS(n, failures({ ch: ['SMS'] }))
+    expect(r.reached).toEqual([])
+    expect(r.isolated).toEqual(['a', 'b', 'd'])
+    expect(r.reachability).toBe(0)
+  })
+
+  it('unavailable person cannot receive: reach goes around via another path only', () => {
+    const n = net(
+      [person('c', 'coordinator'), person('a'), person('b')],
+      [conn('1', 'c', 'a'), conn('2', 'a', 'b')],
+    )
+    const r = multiSourceBFS(n, failures({ p: ['b'] }))
+    expect(r.reached).toEqual(['a'])
+    expect(r.isolated).toEqual([])
+    expect(r.eligibleCount).toBe(1)
+    expect(r.reachability).toBe(1)
+  })
+
+  it('hand-computed fraction: 2 of 3 eligible reached', () => {
+    const n = net(
+      [person('c', 'coordinator'), person('a'), person('b'), person('x')],
+      [conn('1', 'c', 'a'), conn('2', 'a', 'b')],
+    )
+    const r = multiSourceBFS(n)
+    expect(r.reachedCount).toBe(2)
+    expect(r.eligibleCount).toBe(3)
+    expect(r.reachability).toBeCloseTo(2 / 3)
+  })
+
   it('all eligible people unavailable → N/A', () => {
     const r = multiSourceBFS(line(), failures({ p: ['a', 'b', 'd'] }))
     expect(r.eligibleCount).toBe(0)

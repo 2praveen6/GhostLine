@@ -67,7 +67,7 @@ export function makeCollegeDepartment(): Network {
   return buildNetwork('college-department', 'College Department Cascade', 20, [1, 2], edges)
 }
 
-/** 40 people, three coordinators, three clusters joined by bridge links. */
+/** 40 people, three coordinators, three clusters linked by Radio links. */
 export function makeDistrictNetwork(): Network {
   const channels: ChannelType[] = ['Phone', 'SMS', 'Email']
   const clusters: number[][] = [
@@ -83,7 +83,7 @@ export function makeDistrictNetwork(): Network {
       }
     }
   }
-  // Bridges: p05 and p20 are single points of failure for downstream clusters.
+  // Radio links p05->p14 and p20->p27 point at coordinators (p14, p27), which are\n  // already message sources, so they add no reach. Clusters are otherwise independent.
   edges.push([5, 14, 'Radio'], [20, 27, 'Radio'])
   // Backup candidates.
   edges.push([9, 16, 'Radio', true], [22, 30, 'Radio', true], [40, 13, 'SMS', true])
@@ -111,7 +111,7 @@ export const SAMPLE_SCENARIOS: ReadonlyArray<{
   {
     id: 'district-mutual-aid',
     name: 'District Mutual Aid',
-    description: '40 people, three coordinators, clusters joined by radio bridges.',
+    description: '40 people, three coordinators, three clusters linked by Radio.',
     build: makeDistrictNetwork,
   },
 ]

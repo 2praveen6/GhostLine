@@ -2,6 +2,9 @@ import { useMemo } from 'react'
 import { create } from 'zustand'
 import type {
   ChannelType,
+  Project,
+  ProjectData,
+  ProjectSummary,
   CriticalMember,
   FailureScenario,
   Network,
@@ -10,7 +13,9 @@ import type {
   ReachabilityResult,
   RecoveryPlan,
   ValidationResult,
+  SignalKit,
 } from '@/types'
+import { buildSignalKit } from '@/engine/signalKit'
 import { EMPTY_FAILURES, isConnectionActive } from '@/engine/failures'
 import { communicationDepth, multiSourceBFS } from '@/engine/reachability'
 import { applyRecoveryPlan, computeRecoveryPlan } from '@/engine/recovery'
@@ -18,6 +23,17 @@ import { buildScenarioOptions, pickScenarios } from './revivalScenarios'
 import { rankCriticalMembers } from '@/engine/stressTest'
 import { validateNetwork } from '@/engine/validation'
 import { SAMPLE_SCENARIOS } from '@/scenarios'
+import {
+  createProject,
+  deleteProject,
+  getCurrentProjectId,
+  listProjects,
+  loadProject,
+  renameProject,
+  saveProject,
+  setCurrentProjectId,
+} from '@/storage/projectStorage'
+import { ProjectNameSchema } from '@/schemas'
 
 export const MAX_PEOPLE = 100
 export const MAX_CONNECTIONS = 500
@@ -43,7 +59,27 @@ function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
 }
 
+export interface PersistenceState {
+  status: 'idle' | 'loading' | 'saving' | 'saved' | 'error'
+  message: string | null
+  lastSavedAt: string | null
+}
+
 interface NetworkState {
+  currentProjectId: string | null
+  currentProjectName: string
+  projects: ProjectSummary[]
+  persistence: PersistenceState
+  /** True while a project is being loaded into the store; autosave ignores these changes. */
+  hydrating: boolean
+  initPersistence: () => Promise<void>
+  saveCurrentProject: () => Promise<boolean>
+  newProject: (name: string, scenarioId: string) => Promise<string | null>
+  openProject: (id: string) => Promise<string | null>
+  renameCurrentOrProject: (id: string, name: string) => Promise<string | null>
+  removeProject: (id: string) => Promise<void>
+  importProjectData: (data: ProjectData, mode: 'replace' | 'new') => Promise<string | null>
+  refreshProjects: () => Promise<void>
   original: Network
   failures: FailureScenario
   selectedScenarioId: string
@@ -73,7 +109,170 @@ interface NetworkState {
   clearFailures: () => void
 }
 
-export const useNetworkStore = create<NetworkState>((set, get) => ({
+export const useNetworkStore = create<NetworkState>((set, get) => {
+  /** Load a project into the store without triggering autosave. */
+  const hydrate = (p: Pick<Project, 'id' | 'name' | 'network' | 'failures' | 'backupBudget'>): void => {
+    set({ hydrating: true })
+    set({
+      currentProjectId: p.id,
+      currentProjectName: p.name,
+      original: p.network,
+      failures: p.failures,
+      backupBudget: p.backupBudget,
+      selectedScenarioKeys: ['current'],
+      revivalHistory: [],
+      revivalBase: null,
+    })
+    set({ hydrating: false })
+  }
+
+  const fail = (message: string): void =>
+    set({ persistence: { ...get().persistence, status: 'error', message } })
+
+  const createAndOpen = async (
+    name: string,
+    network: Network,
+    failures: FailureScenario,
+    budget: number,
+  ): Promise<Project | null> => {
+    const project = await createProject(name, network, failures, budget)
+    if (!project) {
+      fail('Could not create the project in browser storage.')
+      return null
+    }
+    await setCurrentProjectId(project.id)
+    hydrate(project)
+    await get().refreshProjects()
+    return project
+  }
+
+  const createDefault = async (): Promise<Project | null> => {
+    const sc = SAMPLE_SCENARIOS.find((s) => s.id === DEFAULT_SCENARIO_ID) ?? SAMPLE_SCENARIOS[0]
+    return createAndOpen(sc.name, sc.build(), EMPTY_FAILURES, 3)
+  }
+
+  return {
+  currentProjectId: null,
+  currentProjectName: '',
+  projects: [],
+  persistence: { status: 'idle', message: null, lastSavedAt: null },
+  hydrating: false,
+
+  refreshProjects: async () => {
+    set({ projects: await listProjects() })
+  },
+
+  saveCurrentProject: async () => {
+    const s = get()
+    const id = s.currentProjectId
+    if (!id || s.hydrating) return false
+    set({ persistence: { ...s.persistence, status: 'saving', message: null } })
+    const existing = await loadProject(id)
+    const now = new Date().toISOString()
+    const ok = await saveProject({
+      id,
+      name: s.currentProjectName,
+      network: s.original,
+      failures: s.failures,
+      backupBudget: s.backupBudget,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    })
+    if (ok) {
+      set({ persistence: { status: 'saved', message: null, lastSavedAt: now } })
+      await get().refreshProjects()
+    } else {
+      fail('Could not save to browser storage.')
+    }
+    return ok
+  },
+
+  initPersistence: async () => {
+    set({ persistence: { ...get().persistence, status: 'loading', message: null } })
+    const id = await getCurrentProjectId()
+    const project = id ? await loadProject(id) : null
+    if (project) {
+      hydrate(project)
+      await get().refreshProjects()
+      set({ persistence: { status: 'idle', message: null, lastSavedAt: project.updatedAt } })
+      return
+    }
+    const created = await createDefault()
+    if (created) set({ persistence: { status: 'idle', message: null, lastSavedAt: created.updatedAt } })
+  },
+
+  newProject: async (name, scenarioId) => {
+    const parsed = ProjectNameSchema.safeParse(name)
+    if (!parsed.success) return 'Project name must be 1 to 100 characters.'
+    await get().saveCurrentProject()
+    const found = SAMPLE_SCENARIOS.find((s) => s.id === scenarioId) ?? SAMPLE_SCENARIOS[0]
+    const created = await createAndOpen(parsed.data, found.build(), EMPTY_FAILURES, 3)
+    return created ? null : 'Could not create the project.'
+  },
+
+  openProject: async (id) => {
+    if (id === get().currentProjectId) return null
+    await get().saveCurrentProject()
+    const project = await loadProject(id)
+    if (!project) return 'Project could not be loaded (missing or invalid data).'
+    await setCurrentProjectId(id)
+    hydrate(project)
+    set({ persistence: { status: 'idle', message: null, lastSavedAt: project.updatedAt } })
+    return null
+  },
+
+  renameCurrentOrProject: async (id, name) => {
+    if (id === get().currentProjectId) await get().saveCurrentProject()
+    const error = await renameProject(id, name)
+    if (error) return error
+    if (id === get().currentProjectId) set({ currentProjectName: name.trim() })
+    await get().refreshProjects()
+    return null
+  },
+
+  removeProject: async (id) => {
+    const wasCurrent = id === get().currentProjectId
+    if (!wasCurrent) {
+      await deleteProject(id)
+      await get().refreshProjects()
+      return
+    }
+    set({ hydrating: true })
+    await deleteProject(id)
+    const remaining = await listProjects()
+    let opened = false
+    for (const r of remaining) {
+      const p = await loadProject(r.id)
+      if (p) {
+        await setCurrentProjectId(p.id)
+        hydrate(p)
+        opened = true
+        break
+      }
+    }
+    if (!opened) await createDefault()
+    set({ hydrating: false, currentProjectId: get().currentProjectId })
+    await get().refreshProjects()
+  },
+
+  importProjectData: async (data, mode) => {
+    if (mode === 'new') {
+      await get().saveCurrentProject()
+      const created = await createAndOpen(data.name, data.network, data.failures, data.backupBudget)
+      return created ? null : 'Could not import the project.'
+    }
+    set({
+      original: data.network,
+      failures: data.failures,
+      backupBudget: data.backupBudget,
+      selectedScenarioKeys: ['current'],
+      revivalHistory: [],
+      revivalBase: null,
+    })
+    await get().saveCurrentProject()
+    return null
+  },
+
   original: buildScenario(DEFAULT_SCENARIO_ID),
   failures: EMPTY_FAILURES,
   selectedScenarioId: DEFAULT_SCENARIO_ID,
@@ -222,7 +421,8 @@ export const useNetworkStore = create<NetworkState>((set, get) => ({
     })),
 
   clearFailures: () => set({ failures: EMPTY_FAILURES }),
-}))
+  }
+})
 
 // ─── Derived selector hooks (engine calls live here, not in components) ──────
 
@@ -269,6 +469,18 @@ export function useRecoveryPlan(): RecoveryPlan {
   return useMemo(
     () => computeRecoveryPlan(original, pickScenarios(options, keys), budget),
     [original, budget, keys, options],
+  )
+}
+
+export function useSignalKit(): SignalKit {
+  const original = useNetworkStore((s) => s.original)
+  const failures = useNetworkStore((s) => s.failures)
+  const budget = useNetworkStore((s) => s.backupBudget)
+  const keys = useNetworkStore((s) => s.selectedScenarioKeys)
+  const options = useScenarioOptions()
+  return useMemo(
+    () => buildSignalKit(original, failures, budget, pickScenarios(options, keys), new Date()),
+    [original, failures, budget, options, keys],
   )
 }
 

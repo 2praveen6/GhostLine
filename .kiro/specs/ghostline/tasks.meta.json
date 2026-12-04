@@ -175,6 +175,16 @@
         "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
         "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
         "timestamp": 1796156162064
+      },
+      {
+        "executionId": "0e1a2563-d3e4-484e-9354-4133d220574b",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796390664233
+      },
+      {
+        "executionId": "0e1a2563-d3e4-484e-9354-4133d220574b",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796391174626
       }
     ],
     "25. Implement `jsonIO` (`src/storage/jsonIO.ts`)": [
@@ -182,6 +192,11 @@
         "executionId": "942965f0-e6a5-4f09-827b-26f099e0a7a1",
         "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
         "timestamp": 1796156162223
+      },
+      {
+        "executionId": "0e1a2563-d3e4-484e-9354-4133d220574b",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796391175408
       }
     ],
     "27. Implement built-in scenario factories (`src/scenarios/index.ts`)": [
@@ -317,6 +332,106 @@
         "executionId": "1a0a5fcc-b110-4400-83c8-d95a68f04a7e",
         "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
         "timestamp": 1796268493159
+      }
+    ],
+    "26. Write property tests for JSON round-trip (`tests/properties/jsonIO.properties.test.ts`)": [
+      {
+        "executionId": "0e1a2563-d3e4-484e-9354-4133d220574b",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796391176398
+      }
+    ],
+    "41. Register service worker for offline PWA (`public/sw.js`, `vite.config.ts`)": [
+      {
+        "executionId": "0e1a2563-d3e4-484e-9354-4133d220574b",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796391177409
+      },
+      {
+        "executionId": "0e1a2563-d3e4-484e-9354-4133d220574b",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796391444180
+      }
+    ],
+    "42. Implement printable communication plan view (`src/components/common/PrintView.tsx`)": [
+      {
+        "executionId": "0e1a2563-d3e4-484e-9354-4133d220574b",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796391178902
+      },
+      {
+        "executionId": "0e1a2563-d3e4-484e-9354-4133d220574b",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796391749865
+      }
+    ],
+    "43. Implement guided simulation drill module (`src/engine/drills.ts`, `src/components/simulation/DrillPanel.tsx`)": [
+      {
+        "executionId": "0e1a2563-d3e4-484e-9354-4133d220574b",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796391179201
+      },
+      {
+        "executionId": "0e1a2563-d3e4-484e-9354-4133d220574b",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796392110332
+      }
+    ],
+    "7. Write property tests for reachability (`tests/properties/reachability.properties.test.ts`)": [
+      {
+        "executionId": "7caef909-e447-4323-8ea4-affebd48f30e",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796392208934
+      },
+      {
+        "executionId": "7caef909-e447-4323-8ea4-affebd48f30e",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796392438196
+      }
+    ],
+    "6. Write unit tests for reachability (`tests/unit/reachability.test.ts`)": [
+      {
+        "executionId": "7caef909-e447-4323-8ea4-affebd48f30e",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796392439162
+      }
+    ],
+    "13. Write unit tests for stress test (`tests/unit/stressTest.test.ts`)": [
+      {
+        "executionId": "7caef909-e447-4323-8ea4-affebd48f30e",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796392440163
+      }
+    ],
+    "14. Write property tests for stress test (`tests/properties/stressTest.properties.test.ts`)": [
+      {
+        "executionId": "7caef909-e447-4323-8ea4-affebd48f30e",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796392441162
+      }
+    ],
+    "40. Write E2E smoke tests (`tests/e2e/editor.spec.ts`)": [
+      {
+        "executionId": "7caef909-e447-4323-8ea4-affebd48f30e",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796392441947
+      },
+      {
+        "executionId": "7caef909-e447-4323-8ea4-affebd48f30e",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796392461737
+      }
+    ],
+    "47. Configure Kiro hooks and update validation docs (`.kiro/hooks/`, `docs/validation.md`, `docs/kiro-usage.md`)": [
+      {
+        "executionId": "7caef909-e447-4323-8ea4-affebd48f30e",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796392508321
+      },
+      {
+        "executionId": "7caef909-e447-4323-8ea4-affebd48f30e",
+        "chatSessionId": "sess_bc3a3594-b11b-475e-be8c-90049ea59957",
+        "timestamp": 1796392692612
       }
     ]
   }

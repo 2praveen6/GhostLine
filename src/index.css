@@ -25,6 +25,27 @@ html, body, #root {
 ::-webkit-scrollbar-track { background: #1e293b; }
 ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
 
+.print-only { display: none; }
+
+@page { margin: 15mm; }
+
+@media print {
+  html, body, #root, .bg-\[\#090E19\] {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .no-print, header.no-print, nav.no-print, button { display: none !important; }
+  .print-only { display: block !important; }
+  main { max-width: none !important; padding: 0 !important; }
+  .print-view { padding: 0 !important; border-radius: 0 !important; }
+  .print-view table { border-collapse: collapse; width: 100%; }
+  .print-view th, .print-view td { border: 1px solid #000 !important; }
+  .print-view section, .print-view tr, .print-view footer {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition: none !important;

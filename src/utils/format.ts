@@ -3,6 +3,11 @@ export function fmtPercent(value: number, decimals = 1): string {
   return `${(value * 100).toFixed(decimals)}%`
 }
 
+/** Format a 0–1 fraction as "NN.N%"; null means not applicable. */
+export function formatPercent(value: number | null): string {
+  return value === null ? 'N/A' : fmtPercent(value)
+}
+
 /** Format a latency in ms, collapsing to µs or s as appropriate. */
 export function fmtLatency(ms: number): string {
   if (ms < 1) return `${(ms * 1000).toFixed(0)} µs`

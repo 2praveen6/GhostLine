@@ -1,45 +1,77 @@
-# Validation Strategy
+# Validation
 
-## Runtime validation boundary
+## What is validated
 
-The only place external data enters GhostLine is `scenarioStorage.ts` (localStorage reads and JSON imports). Every read goes through `ScenarioSchema.safeParse` before the data touches the rest of the app.
+- **Schemas** (`src/schemas/index.ts`, Zod): all external data is parsed before use or storage.
+- **`validateNetwork`** (`src/engine/validation.ts`): network consistency checks (e.g. duplicate and self-loop connections).
+- **Import limits** (`src/storage/jsonIO.ts`): 1 MB file size, 100 people, 500 connections.
+- **IndexedDB reads** (`src/storage`): stored projects are validated on read. Invalid records are not passed to the UI.
 
-```
-localStorage / JSON file
-        │
-        ▼
-  ScenarioSchema.safeParse(raw)
-        │
-  ┌─────┴─────┐
-success     failure
-  │               │
-  ▼               ▼
-Scenario      log error,
-object        return null
-```
+## Test inventory
 
-## Zod schemas (`src/schemas/index.ts`)
+| File | Covers | Tests |
+|---|---|---|
+| tests/unit/graph.test.ts | graph helpers | 8 |
+| tests/unit/reachability.test.ts | reachability, depths, N/A case | 20 |
+| tests/unit/failures.test.ts | failure application | 5 |
+| tests/unit/validation.test.ts | `validateNetwork` | 8 |
+| tests/unit/stressTest.test.ts | stress test ranking | 8 |
+| tests/unit/recovery.test.ts | link-budget recovery | 15 |
+| tests/unit/signalKit.test.ts | Last Signal Kit | 19 |
+| tests/unit/drills.test.ts | drills | 19 |
+| tests/unit/scenarios.test.ts | built-in scenarios | 16 |
+| tests/unit/revivalScenarios.test.ts | revival scenarios | 2 |
+| tests/unit/jsonIO.test.ts | JSON export/import, limits | 11 |
+| tests/unit/projectStorage.test.ts | project storage | 8 |
+| tests/unit/autosave.test.ts | autosave | 3 |
+| tests/unit/precache.test.ts | precache list | 3 |
+| tests/unit/serviceWorker.test.ts | `sw.js` in a sandbox | 5 |
+| tests/unit/onlineStatus.test.ts | online status hook | 2 |
+| tests/unit/printView.test.tsx | print view | 4 |
+| tests/unit/drillPanel.test.tsx | drill panel | 3 |
+| tests/properties/reachability.properties.test.ts | reachability invariants | 6 |
+| tests/properties/recovery.properties.test.ts | recovery invariants | 1 |
+| tests/properties/stressTest.properties.test.ts | stress test invariants | 1 |
+| tests/properties/jsonIO.properties.test.ts | export/import round trip | 1 |
+| **Total** | 22 files | **168** |
 
-| Schema | Validates |
-|---|---|
-| `GraphNodeSchema` | id, label (non-empty), meta, failed flag |
-| `GraphEdgeSchema` | id, source, target (non-empty), latency ≥ 0, bandwidth > 0 |
-| `GraphSchema` | arrays of the above |
-| `ScenarioSchema` | id, name (non-empty), description, graph, savedAt (ISO datetime) |
+## Property tests
 
-## Engine-layer validation
+All use fast-check with `seed: 42`, `numRuns: 100`.
 
-Engine functions do not validate inputs with Zod — that would couple them to a runtime dependency. Instead they rely on TypeScript types being correct at the call site. If an invalid value is passed (e.g. a negative latency), the behaviour is undefined — callers are responsible for sanitising before calling engine functions.
+- Reachability is in [0,1] or null; reached and isolated sets partition the eligible set.
+- Reached set and depths match a naive fixpoint reference.
+- Each reached member's depth is 1 + the minimum depth of an active predecessor.
+- Adding a failure never enlarges the reached set.
+- Promoting an available member to coordinator never reduces reach of the others.
+- Reachability does not mutate inputs and is deterministic.
+- Recovery invariants (budget respected, reachability not reduced).
+- Stress test: drop in [0,1], `newlyIsolated >= 0`, sorted by comparator, pure.
+- `parseImport(exportProject(p))` returns `p`.
 
-## UI-layer validation
+## Offline check
 
-Form inputs (node label, edge latency/bandwidth) are validated inline before dispatching store actions:
-- Label: non-empty string.
-- Latency: non-negative number.
-- Bandwidth: positive number.
+`tests/unit/serviceWorker.test.ts` runs `public/sw.js` in a sandbox. The build writes `dist/sw-manifest.json` (version `6b89d114`) with these files:
 
-No Zod is used in the UI layer directly; simple guard clauses are sufficient.
+- `/assets/index-B7dPORg-.js`
+- `/assets/index-CB_xSwkC.css`
+- `/icons/favicon.svg`
+- `/index.html`
+- `/manifest.webmanifest`
 
-## Property-test coverage
+## Latest results (2026-12-04)
 
-The `tests/properties/` suite uses fast-check to verify that engine functions hold their invariants (immutability, component partition, connectivity bounds) across randomly generated graphs. This catches edge cases that unit tests may miss (empty graphs, self-loops filtered out, fully-connected graphs).
+- `npx tsc --noEmit`: exit 0, no errors.
+- `npx vitest --run`: 22 files passed, 168 tests passed, 19.22 s.
+- Engine hook command: 12 files, 111 tests passed, 11.59 s.
+- Task-complete hook command (`npm run typecheck && npm test`): exit 0, 22 files, 168 tests.
+- `npm run build`: succeeded in 5.31 s, 114 modules.
+  - `index.html` 0.59 kB, CSS 22.10 kB (gzip 5.00 kB), JS 515.09 kB (gzip 158.99 kB).
+  - Warning: a chunk is larger than 500 kB after minification.
+
+## Known limitations
+
+- No real-browser or E2E testing. Playwright is not configured.
+- Print output and PWA install/offline behavior have not been verified manually in a browser.
+- The JS bundle exceeds the 500 kB warning threshold; no code splitting yet.
+- `npm audit` reports findings that have not been reviewed.

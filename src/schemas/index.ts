@@ -36,3 +36,37 @@ export type ValidatedPerson = z.infer<typeof PersonSchema>
 export type ValidatedConnection = z.infer<typeof ConnectionSchema>
 export type ValidatedNetwork = z.infer<typeof NetworkSchema>
 export type ValidatedFailureScenario = z.infer<typeof FailureScenarioSchema>
+
+// ─── Projects and export files ───────────────────────────────────────────────
+
+export const ProjectNameSchema = z.string().trim().min(1).max(100)
+export const BackupBudgetSchema = z.number().int().min(0).max(500)
+
+export const ProjectSchema = z.object({
+  id: z.string().min(1),
+  name: ProjectNameSchema,
+  network: NetworkSchema,
+  failures: FailureScenarioSchema,
+  backupBudget: BackupBudgetSchema,
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+})
+
+export const EXPORT_FORMAT = 'ghostline-network' as const
+export const EXPORT_VERSION = 1 as const
+
+export const ExportFileSchema = z
+  .object({
+    format: z.literal(EXPORT_FORMAT),
+    version: z.literal(EXPORT_VERSION),
+    exportedAt: z.string().datetime(),
+    project: z
+      .object({
+        name: ProjectNameSchema,
+        network: NetworkSchema,
+        failures: FailureScenarioSchema,
+        backupBudget: BackupBudgetSchema,
+      })
+      .strict(),
+  })
+  .strict()

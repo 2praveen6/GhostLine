@@ -176,6 +176,28 @@ describe('computeRecoveryPlan', () => {
     expect(computeRecoveryPlan(net, [S1], 3).stopReason).toBe('NO_CANDIDATES')
   })
 
+  it('never recommends non-backup connections even when passed as candidates', () => {
+    const plan = computeRecoveryPlan(makeNet(), [S1, S2], 5, ['p1', 'p2', 'p3'])
+    expect(plan.steps).toEqual([])
+    expect(plan.feasibleCandidateIds).toEqual([])
+    expect(plan.stopReason).toBe('NO_CANDIDATES')
+  })
+
+  it('feasible backups that reach nobody yield NO_IMPROVEMENT with no fabricated steps', () => {
+    const net: Network = {
+      id: 'n',
+      name: 'n',
+      people: [person('c', 'coordinator'), person('a'), person('x'), person('y')],
+      connections: [conn('p1', 'c', 'a', 'Phone'), conn('b1', 'x', 'y', 'Radio', true)],
+    }
+    const plan = computeRecoveryPlan(net, [scenario('s', { ch: ['SMS'] })], 3)
+    expect(plan.feasibleCandidateIds).toEqual(['b1'])
+    expect(plan.steps).toEqual([])
+    expect(plan.stopReason).toBe('NO_IMPROVEMENT')
+    expect(plan.outcomes[0].unrecoverable).toEqual(['x', 'y'])
+    expect(plan.outcomes[0].recoveredReached).toBe(plan.outcomes[0].baselineReached)
+  })
+
   it('handles no scenarios', () => {
     const plan = computeRecoveryPlan(makeNet(), [], 3)
     expect(plan.stopReason).toBe('NO_SCENARIOS')
