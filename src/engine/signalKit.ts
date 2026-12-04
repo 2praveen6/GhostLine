@@ -9,7 +9,7 @@ import type {
 import { EMPTY_FAILURES, isConnectionActive } from './failures'
 import { multiSourceBFS } from './reachability'
 import { computeRecoveryPlan } from './recovery'
-import { rankCriticalMembers } from './stressTest'
+import { splitCriticality } from './stressTest'
 
 export const SIGNAL_KIT_LIMITATIONS: readonly string[] = [
   'This is a simulation only. No real alerts, calls or messages are sent.',
@@ -95,7 +95,7 @@ export function buildSignalKit(
         unrecoverable: o.unrecoverable.map(nameOf),
       })),
     },
-    criticalMembers: rankCriticalMembers(network, EMPTY_FAILURES).slice(0, CRITICAL_LIMIT),
+    criticalMembers: splitCriticality(network, EMPTY_FAILURES).members.slice(0, CRITICAL_LIMIT),
     limitations: [...SIGNAL_KIT_LIMITATIONS],
   }
 }

@@ -6,6 +6,7 @@ interface AutosaveFields {
   backupBudget: number
   currentProjectName: string
   hydrating?: boolean
+  demoSnapshot?: unknown
 }
 
 export interface AutosaveOptions<S> {
@@ -15,7 +16,7 @@ export interface AutosaveOptions<S> {
 
 /**
  * Debounced autosave. Saves when original, failures, backupBudget or
- * currentProjectName change. Changes while `hydrating` is true are skipped.
+ * currentProjectName change. Project loads and temporary demo changes are skipped.
  * Returns an unsubscribe function that also cancels any pending save.
  */
 export function startAutosave<S extends AutosaveFields>(
@@ -30,7 +31,7 @@ export function startAutosave<S extends AutosaveFields>(
   }
 
   const unsubscribe = store.subscribe((state, prev) => {
-    if (state.hydrating) return
+    if (state.hydrating || state.demoSnapshot || prev.demoSnapshot) return
     const changed =
       state.original !== prev.original ||
       state.failures !== prev.failures ||

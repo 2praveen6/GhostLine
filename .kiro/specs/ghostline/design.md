@@ -60,7 +60,7 @@ Layer rules:
 
 ### PWA (`src/pwa/`, `public/`)
 
-`registerServiceWorker` registers `/sw.js` in production. `vite.config.ts` emits `sw-manifest.json` using `buildPrecacheList`. `sw.js` precaches the manifest, serves `/index.html` for offline navigation, caches same-origin assets and removes old `ghostline-shell-` caches. `useOnlineStatus` feeds `ConnectionStatus`.
+`registerServiceWorker` registers `/sw.js` in production. `vite.config.ts` generates the worker from `src/pwa/sw.js` and embeds the same versioned file list it emits as `sw-manifest.json`. A worker precaches its shell in `ghostline-build-` and waits for the previous worker's clients to close before activating. It serves `/index.html` for offline navigation, caches same-origin assets, and removes older `ghostline-build-` and legacy `ghostline-shell-` caches after activation. `useOnlineStatus` feeds `ConnectionStatus`.
 
 ### UI (`src/pages/`, `src/components/`)
 
@@ -153,7 +153,7 @@ For any valid project data, `parseImport(exportProject(data))` returns equivalen
 | Invalid import file | `parseImport` returns up to 20 error messages; storage unchanged |
 | IndexedDB failure | Log; return null, false or empty list |
 | Rejected backup candidate | Listed in `RecoveryPlan.rejected` with a reason |
-| Service worker precache failure | Install continues without precache |
+| Service worker precache failure | Install fails and the previous worker keeps serving its cached shell, if present |
 
 ## Testing Strategy
 

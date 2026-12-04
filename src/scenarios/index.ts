@@ -4,6 +4,8 @@ import type { ChannelType, Connection, Network, Person } from '@/types'
 
 type Edge = [from: number, to: number, channel: ChannelType, isBackup?: boolean]
 
+export const DEMO_SCENARIO_ID = 'college-department'
+
 const MEMBER_LABELS = ['Teacher', 'Parent', 'Staff'] as const
 
 const pid = (n: number): string => `p${String(n).padStart(2, '0')}`
@@ -63,8 +65,9 @@ export function makeCollegeDepartment(): Network {
   ]
   const edges: Edge[] = tree.map(([f, t], i) => [f, t, channels[i % 3]])
   edges.push([1, 2, 'Email']) // cross link
-  edges.push([7, 8, 'SMS', true], [16, 18, 'SMS', true], [10, 20, 'Email', true])
-  return buildNetwork('college-department', 'College Department Cascade', 20, [1, 2], edges)
+  // These routes stay available during the guided SMS outage and restore parts of both branches.
+  edges.push([5, 4, 'Radio', true], [17, 13, 'Radio', true], [5, 19, 'Email', true])
+  return buildNetwork(DEMO_SCENARIO_ID, 'College Department Cascade', 20, [1, 2], edges)
 }
 
 /** 40 people, three coordinators, three clusters linked by Radio links. */
@@ -103,7 +106,7 @@ export const SAMPLE_SCENARIOS: ReadonlyArray<{
     build: makeSmallSchool,
   },
   {
-    id: 'college-department',
+    id: DEMO_SCENARIO_ID,
     name: 'College Department Cascade',
     description: '20 people, two coordinators, two branches with a cross link.',
     build: makeCollegeDepartment,

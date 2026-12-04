@@ -15,13 +15,13 @@ export interface MetricsDashboardProps {
 }
 
 /** Tone for the recovered figure: amber when not applicable, green on gain, neutral otherwise. */
-export function recoveryTone(baseline: number | null, recovered: number | null): Tone {
+function recoveryTone(baseline: number | null, recovered: number | null): Tone {
   if (baseline === null || recovered === null) return 'warn'
   return recovered > baseline ? 'good' : 'neutral'
 }
 
 /** Signed percentage-point difference, or null unless both values exist. */
-export function formatDelta(baseline: number | null, recovered: number | null): string | null {
+function formatDelta(baseline: number | null, recovered: number | null): string | null {
   if (baseline === null || recovered === null) return null
   const pp = (recovered - baseline) * 100
   const sign = pp > 0 ? '+' : ''

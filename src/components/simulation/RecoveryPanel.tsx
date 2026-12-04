@@ -2,14 +2,7 @@ import type { RecoveryPlan, RecoveryStep } from '@/types'
 import { sectionClass, tdClass, thClass } from '@/components/common/styles'
 import { Badge } from '@/components/common/Badge'
 import { EmptyState } from '@/components/common/EmptyState'
-
-export const STOP_REASON_TEXT: Record<RecoveryPlan['stopReason'], string> = {
-  BUDGET_EXHAUSTED: 'Stopped: the link budget was used up.',
-  NO_IMPROVEMENT: 'Stopped: no remaining permitted backup link improves reachability.',
-  NO_CANDIDATES: 'No permitted backup links are available for the selected scenarios.',
-  ZERO_BUDGET: 'The link budget is zero, so no links were recommended.',
-  NO_SCENARIOS: 'No scenario is selected.',
-}
+import { STOP_REASON_TEXT } from './recoveryText'
 
 interface RecoveryPanelProps {
   plan: RecoveryPlan
@@ -17,7 +10,7 @@ interface RecoveryPanelProps {
 }
 
 /** One-line explanation built only from the step's own data. */
-export function explainStep(step: RecoveryStep, labelOf: (id: string) => string): string {
+function explainStep(step: RecoveryStep, labelOf: (id: string) => string): string {
   const noun = step.gain === 1 ? 'member' : 'members'
   const during = step.scenariosHelped.map(labelOf).join(', ')
   return `Restores contact to ${step.gain} ${noun}${during ? ` during ${during}` : ''}`

@@ -82,7 +82,14 @@ describe('buildSignalKit', () => {
         expect(kit.resilience.baselineReachability).toBe(plan.outcomes[0].baselineReachability)
         expect(kit.resilience.recoveredReachability).toBe(plan.outcomes[0].recoveredReachability)
         expect(kit.resilience.scenarios.map((s) => s.label)).toEqual(plan.outcomes.map((o) => o.label))
-        expect(kit.criticalMembers).toEqual(rankCriticalMembers(net, EMPTY_FAILURES).slice(0, 5))
+      })
+
+      it('takes the five highest-ranked members without counting coordinators', () => {
+        const memberIds = new Set(net.people.filter((p) => p.role === 'member').map((p) => p.id))
+        const expected = rankCriticalMembers(net, EMPTY_FAILURES)
+          .filter((result) => memberIds.has(result.personId))
+          .slice(0, 5)
+        expect(kit.criticalMembers).toEqual(expected)
       })
     })
   })

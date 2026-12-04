@@ -1,8 +1,17 @@
 # GhostLine
 
-GhostLine is a Kiroween 2026 entry in the **Resurrection** category. It revives the school telephone tree: model who calls whom, break it, see who goes unreached, and plan a stronger one.
+GhostLine is a Kiroween 2026 entry in the **Resurrection** category. It brings the school telephone tree back as a rehearsal tool. School and campus coordinators can see who loses contact when a route fails, compare backup routes, and print a fallback call sheet.
 
 > **Simulation only.** GhostLine sends no real alerts, calls or messages. All sample data is fictional. Results are model outputs on the network you build, not guarantees of real-world outcomes.
+
+## Try the 60-second demo
+
+Run the [local app](#getting-started) or open [GhostLine on Vercel](https://ghost-line-peach.vercel.app/) after deploying this revision. Choose **Try Live Demo** to open the fictional College Department Cascade, a telephone tree with 20 people and two coordinators. The demo runs in a temporary workspace, so your saved project stays intact.
+
+1. **Build.** See how the coordinators reach members of the tree.
+2. **Break and scan.** Choose **Simulate SMS outage**. Reachability drops from 18 of 18 members to **8 of 18**. Ghost Scan names the 10 members who lost their route.
+3. **Revive.** Three permitted backup routes restore contact to seven members, taking reachability from **44.4% to 83.3%**. Choose **Apply recommendations** to activate the routes. Use **Undo** to return to the outage baseline, then reapply the plan for the next step.
+4. **Prepare.** Open the **Last Signal Kit** and choose **Print / Save as PDF** for the call-out routes, approved backups and rehearsal results.
 
 ## Features
 
@@ -19,7 +28,7 @@ GhostLine is a Kiroween 2026 entry in the **Resurrection** category. It revives 
 
 Runtime: React 18, React DOM, reactflow 11, Zustand, Zod 4, Dexie (IndexedDB).
 
-Development: TypeScript (strict), Vite, Tailwind CSS (with PostCSS and Autoprefixer), Vitest, fast-check, fake-indexeddb, Testing Library, jsdom, ESLint. `@playwright/test` is listed but not installed or used.
+Development: TypeScript (strict), Vite, Tailwind CSS (with PostCSS and Autoprefixer), Vitest, fast-check, Testing Library, ESLint and Playwright.
 
 ## Getting started
 
@@ -37,11 +46,12 @@ npm run dev
 | `npm run preview` | Serve the built app |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm test` | Run all Vitest tests once |
+| `npm run test:e2e` | Build the production app and run browser tests |
 | `npm run lint` | ESLint on `src` |
 
 ## Testing
 
-`npm test`: **32 test files, 280 tests passing** (unit, component and fast-check property tests; property tests use `seed: 42`, 100 runs each). Details in [docs/validation.md](docs/validation.md).
+`npm test` runs the unit, component and fast-check property tests. The property tests use a fixed seed and run 100 cases per property. Run `npx playwright install chromium` once and then `npm run test:e2e` to exercise the judge demo, print output, offline reload and mobile navigation. [Validation log](docs/validation.md)
 
 ## Project structure
 
@@ -51,14 +61,16 @@ src/components/ reusable UI      src/pages/    screens
 src/store/      Zustand state    src/storage/  IndexedDB, JSON import/export
 src/schemas/    Zod schemas      src/scenarios/ fictional sample networks
 src/pwa/        service worker helpers
-tests/unit  tests/properties
+tests/unit  tests/properties  tests/e2e
 docs/           architecture, validation, Kiro usage
 .kiro/          specs, steering, hooks
 ```
 
 ## Built with Kiro
 
-The `.kiro/` folder is part of the repository: the `ghostline` spec (requirements, design, tasks), 4 steering files (product, tech, structure, correctness) and 2 hooks (engine-focused tests, task-complete checks). See [docs/kiro-usage.md](docs/kiro-usage.md).
+- The [GhostLine specification](.kiro/specs/ghostline/) records requirements, design and the implementation checklist. The [correctness steering file](.kiro/steering/correctness.md) records the rules the simulator relies on, including directed reachability and recovery within a link budget.
+- The [engine test hook](.kiro/hooks/engine-focused-tests.kiro.hook) runs focused checks when engine files change. The [task completion hook](.kiro/hooks/task-complete-checks.kiro.hook) runs type checking and the full test suite. [Kiro implementation notes](docs/kiro-usage.md)
+- [Property-based tests](tests/properties/) check invariants across generated networks, including deterministic recommendations and recovery within the configured budget.
 
 ## Deployment (Vercel)
 
@@ -70,8 +82,7 @@ Everything stays in your browser (IndexedDB). There are no accounts, analytics o
 
 ## Limitations
 
-- No Playwright or E2E tests, and no real-browser verification of PWA install/offline, print output, node dragging or screen readers.
-- UI tests run in jsdom only.
+- Screen reader output and the OS-level PWA install prompt still need manual verification.
 - No undo/redo for graph edits.
 - No minimap. Zoom and fit use custom buttons.
 - `npm audit --omit=dev` reports 0 vulnerabilities (Zod was upgraded to 4.6.7). `npm audit` still reports 13 dev-tooling findings (vite, esbuild, vitest, `@vitest/ui`, tinypool, `@typescript-eslint`, minimatch) whose fixes need major upgrades; they are not shipped in the static bundle. See [docs/validation.md](docs/validation.md).

@@ -2,7 +2,7 @@ import { Handle, Position, type NodeProps } from 'reactflow'
 import type { GraphStatus } from '@/types'
 import type { PersonNodeData } from './flowElements'
 
-export const STATUS_TEXT: Record<GraphStatus, string> = {
+const STATUS_TEXT: Record<GraphStatus, string> = {
   coordinator: 'Source',
   reached: 'Reached',
   isolated: 'Isolated',
@@ -23,7 +23,7 @@ const STATUS_CLASS: Record<GraphStatus, string> = {
   unavailable: 'bg-gray-700 text-slate-300 border-dashed border-gray-400 opacity-80',
 }
 
-export function personNodeLabel(name: string, role: string, status: GraphStatus): string {
+function personNodeLabel(name: string, role: string, status: GraphStatus): string {
   return `${name}, ${role}, ${STATUS_TEXT[status].toLowerCase()}`
 }
 

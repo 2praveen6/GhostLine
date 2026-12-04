@@ -7,8 +7,6 @@ import { MetricCard } from '@/components/common/MetricCard'
 import { btnClass, btnSecondaryClass, inputClass, sectionClass } from '@/components/common/styles'
 import type { PageId } from '@/components/layout/nav'
 
-export const DEMO_SCENARIO_ID = 'college-department'
-
 const FLOW: ReadonlyArray<{ title: string; text: string; page: PageId; action: string }> = [
   { title: 'Build', text: 'Map who calls whom, on which channel.', page: 'builder', action: 'Open Network Builder' },
   { title: 'Break', text: 'Fail a channel, a person or a link.', page: 'scan', action: 'Open Ghost Scan to break' },
@@ -20,6 +18,8 @@ const FLOW: ReadonlyArray<{ title: string; text: string; page: PageId; action: s
 export function CommandCenterPage({ onNavigate }: { onNavigate: (id: PageId) => void }) {
   const original = useNetworkStore((s) => s.original)
   const loadScenario = useNetworkStore((s) => s.loadScenario)
+  const beginDemo = useNetworkStore((s) => s.beginDemo)
+  const loading = useNetworkStore((s) => s.persistence.status === 'loading')
   const startDemo = useDemoStore((s) => s.start)
   const scan = useScanResult()
   const [sampleId, setSampleId] = useState<string>(SAMPLE_SCENARIOS[0].id)
@@ -28,7 +28,7 @@ export function CommandCenterPage({ onNavigate }: { onNavigate: (id: PageId) => 
   const backups = original.connections.filter((c) => c.isBackup).length
 
   const tryDemo = (): void => {
-    loadScenario(DEMO_SCENARIO_ID)
+    beginDemo()
     startDemo()
     onNavigate('builder')
   }
@@ -48,7 +48,7 @@ export function CommandCenterPage({ onNavigate }: { onNavigate: (id: PageId) => 
           Simulation only. No real alerts are sent, and results are not a guarantee of real-world delivery.
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="button" className={`${btnClass} px-5 py-2.5 text-base`} onClick={tryDemo}>
+          <button type="button" className={`${btnClass} px-5 py-2.5 text-base`} onClick={tryDemo} disabled={loading}>
             Try Live Demo
           </button>
           <div className="flex flex-wrap items-center gap-2">
@@ -68,7 +68,9 @@ export function CommandCenterPage({ onNavigate }: { onNavigate: (id: PageId) => 
             </button>
           </div>
         </div>
-        <p className="mt-2 text-xs text-slate-400">Loading a sample replaces the network in the current project.</p>
+        <p className="mt-2 text-xs text-slate-400">
+          The demo uses a temporary fictional network. Loading a sample replaces the current network.
+        </p>
       </section>
 
       <section aria-labelledby="snapshot-heading">

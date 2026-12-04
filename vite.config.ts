@@ -1,17 +1,29 @@
 import { defineConfig } from 'vitest/config'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { readFileSync } from 'node:fs'
 import path from 'path'
-import { buildPrecacheList } from './src/pwa/precache'
+import { buildPrecacheList, REQUIRED_SHELL_FILES } from './src/pwa/precache'
 
-/** Emits sw-manifest.json listing every build output file for the service worker. */
+/** Embeds the shell manifest in the worker so each release installs its own cache. */
 function precacheManifestPlugin(): Plugin {
   return {
     name: 'ghostline-precache-manifest',
     apply: 'build',
-    generateBundle(_options, bundle) {
-      const list = buildPrecacheList(Object.keys(bundle))
-      this.emitFile({ type: 'asset', fileName: 'sw-manifest.json', source: JSON.stringify(list, null, 2) })
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const worker = readFileSync(path.resolve(__dirname, 'src/pwa/sw.js'), 'utf8')
+        const shellFiles = REQUIRED_SHELL_FILES.map((url) => {
+          const file = bundle[url.slice(1)]
+          return file?.type === 'asset'
+            ? String(file.source)
+            : readFileSync(path.resolve(__dirname, `public${url}`), 'utf8')
+        })
+        const manifest = JSON.stringify(buildPrecacheList(Object.keys(bundle), [worker, ...shellFiles]), null, 2)
+        this.emitFile({ type: 'asset', fileName: 'sw-manifest.json', source: manifest })
+        this.emitFile({ type: 'asset', fileName: 'sw.js', source: `const PRECACHE = ${manifest}\n${worker}` })
+      },
     },
   }
 }

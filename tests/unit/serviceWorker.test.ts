@@ -1,23 +1,27 @@
 import { describe, it, expect, vi } from 'vitest'
-import code from '../../public/sw.js?raw'
+import code from '../../src/pwa/sw.js?raw'
 
 const ORIGIN = 'https://app.test'
 const FILES = ['/index.html', '/assets/app.js', '/manifest.webmanifest']
 
 type Handler = (event: any) => void
 
-function makeCaches(initial: string[] = []) {
+function makeCaches(initial: string[] = [], canPrecache = () => true) {
   const store = new Map<string, Map<string, unknown>>(initial.map((n) => [n, new Map()]))
   const key = (r: unknown) => (typeof r === 'string' ? new URL(r, ORIGIN).pathname : new URL((r as Request).url).pathname)
+  const addAll = vi.fn(async (name: string, requests: Request[]) => {
+    if (!canPrecache()) throw new TypeError('Precache failed')
+    const cache = store.get(name)!
+    for (const request of requests) cache.set(key(request), { body: 'precached ' + key(request) })
+  })
   return {
     store,
+    addAll,
     open: async (name: string) => {
       if (!store.has(name)) store.set(name, new Map())
       const c = store.get(name)!
       return {
-        addAll: async (files: string[]) => {
-          for (const f of files) c.set(key(f), { body: 'precached ' + f })
-        },
+        addAll: async (requests: Request[]) => addAll(name, requests),
         match: async (r: unknown) => c.get(key(r)),
         put: async (r: unknown, res: unknown) => void c.set(key(r), res),
       }
@@ -27,7 +31,11 @@ function makeCaches(initial: string[] = []) {
   }
 }
 
-function setup(opts: { cachesInit?: string[]; fetchImpl?: (...a: any[]) => Promise<any> } = {}) {
+function setup(opts: {
+  caches?: ReturnType<typeof makeCaches>
+  version?: string
+  fetchImpl?: (...a: any[]) => Promise<any>
+} = {}) {
   const handlers: Record<string, Handler> = {}
   const self = {
     location: { origin: ORIGIN },
@@ -35,17 +43,12 @@ function setup(opts: { cachesInit?: string[]; fetchImpl?: (...a: any[]) => Promi
     skipWaiting: vi.fn(async () => {}),
     clients: { claim: vi.fn(async () => {}) },
   }
-  const caches = makeCaches(opts.cachesInit)
+  const caches = opts.caches ?? makeCaches()
   const fetchMock = vi.fn(
-    opts.fetchImpl ??
-      (async (url: unknown) => {
-        if (String(url).includes('sw-manifest.json')) {
-          return { ok: true, json: async () => ({ version: 'v2', files: FILES }) }
-        }
-        return { ok: true, type: 'basic', clone() { return this } }
-      })
+    opts.fetchImpl ?? (async () => ({ ok: true, type: 'basic', clone() { return this } }))
   )
-  new Function('self', 'caches', 'fetch', code)(self, caches, fetchMock)
+  const manifest = { version: opts.version ?? 'v2', files: FILES }
+  new Function('self', 'caches', 'fetch', 'PRECACHE', code)(self, caches, fetchMock, manifest)
   const run = async (type: 'install' | 'activate') => {
     let p: Promise<unknown> = Promise.resolve()
     handlers[type]({ waitUntil: (x: Promise<unknown>) => void (p = x) })
@@ -60,36 +63,51 @@ function setup(opts: { cachesInit?: string[]; fetchImpl?: (...a: any[]) => Promi
 }
 
 describe('service worker', () => {
-  it('install precaches every file from the manifest', async () => {
-    const t = setup()
+  it('install precaches every file and waits for the browser to activate the update', async () => {
+    const t = setup({ caches: makeCaches(['ghostline-shell-old', 'ghostline-build-v1']) })
     await t.run('install')
-    const cache = t.caches.store.get('ghostline-shell-v2')!
+    const cache = t.caches.store.get('ghostline-build-v2')!
     expect([...cache.keys()].sort()).toEqual([...FILES].sort())
-    expect(t.self.skipWaiting).toHaveBeenCalled()
+    expect(t.caches.addAll.mock.calls[0][1].map((request) => request.cache)).toEqual(FILES.map(() => 'reload'))
+    expect(await t.caches.keys()).toEqual(['ghostline-shell-old', 'ghostline-build-v1', 'ghostline-build-v2'])
+    expect(t.self.skipWaiting).not.toHaveBeenCalled()
+    expect(t.self.clients.claim).not.toHaveBeenCalled()
   })
 
-  it('install skips gracefully when the manifest is missing', async () => {
-    const t = setup({ fetchImpl: async () => ({ ok: false }) })
-    await expect(t.run('install')).resolves.not.toThrow()
-    expect(t.caches.store.size).toBe(0)
+  it('rejects an incomplete update and the previous version still serves its own offline shell', async () => {
+    let online = true
+    const caches = makeCaches([], () => online)
+    const old = setup({ caches, version: 'v1' })
+    await old.run('install')
+    await old.run('activate')
+    online = false
+
+    const update = setup({ caches })
+    await expect(update.run('install')).rejects.toThrow('Precache failed')
+    expect(update.self.skipWaiting).not.toHaveBeenCalled()
+
+    const restarted = setup({
+      caches,
+      version: 'v1',
+      fetchImpl: async () => { throw new TypeError('offline') },
+    })
+    const navigation = restarted.fetchEvent({ method: 'GET', url: ORIGIN + '/', mode: 'navigate' })
+    expect(await navigation.mock.calls[0][0]).toEqual({ body: 'precached /index.html' })
   })
 
-  it('activate deletes only old ghostline-shell caches', async () => {
-    const t = setup({ cachesInit: ['ghostline-shell-old', 'other-cache'] })
+  it('activate deletes previous and legacy GhostLine caches and leaves unrelated caches alone', async () => {
+    const t = setup({ caches: makeCaches(['ghostline-shell-old', 'ghostline-build-v1', 'other-cache']) })
     await t.run('install')
     await t.run('activate')
-    expect([...t.caches.store.keys()].sort()).toEqual(['ghostline-shell-v2', 'other-cache'])
+    expect([...t.caches.store.keys()].sort()).toEqual(['ghostline-build-v2', 'other-cache'])
     expect(t.self.clients.claim).toHaveBeenCalled()
   })
 
   it('serves cached index.html for navigations while offline', async () => {
     let offline = false
     const t = setup({
-      fetchImpl: async (url: unknown) => {
+      fetchImpl: async () => {
         if (offline) throw new TypeError('offline')
-        if (String(url).includes('sw-manifest.json')) {
-          return { ok: true, json: async () => ({ version: 'v2', files: FILES }) }
-        }
         return { ok: true, type: 'basic', clone() { return this } }
       },
     })

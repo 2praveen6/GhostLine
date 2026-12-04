@@ -15,6 +15,7 @@ function metric(label: string): string {
 beforeEach(() => {
   cleanup()
   localStorage.clear()
+  useNetworkStore.getState().endDemo()
   useDemoStore.getState().exit()
   useNetworkStore.getState().loadScenario('small-school')
 })
@@ -54,5 +55,34 @@ describe('Command Center', () => {
     fireEvent.click(within(bar).getByRole('button', { name: 'Simulate SMS outage' }))
     expect(useNetworkStore.getState().failures.failedChannels).toContain('SMS')
     expect(within(bar).queryByRole('button', { name: 'Simulate SMS outage' })).toBeNull()
+  })
+
+  it('demonstrates recovery even when Next starts the outage and restores the project on Finish', () => {
+    useNetworkStore.getState().loadScenario('district-mutual-aid')
+    useNetworkStore.getState().setBackupBudget(0)
+    const project = useNetworkStore.getState().original
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Try Live Demo' }))
+
+    const guide = within(screen.getByRole('region', { name: 'Guided demo' }))
+    fireEvent.click(guide.getByRole('button', { name: 'Next' }))
+    fireEvent.click(guide.getByRole('button', { name: 'Next' }))
+    expect(metric('Reachability')).toBe('44.4%')
+    fireEvent.click(guide.getByRole('button', { name: 'Next' }))
+    expect(metric('Baseline reachability')).toBe('44.4%')
+    expect(metric('Recovered reachability')).toBe('83.3%')
+    const apply = screen.getByRole('button', { name: 'Apply recommendations' })
+    expect(apply).toBeEnabled()
+    fireEvent.click(apply)
+    expect(metric('Baseline reachability')).toBe('83.3%')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(metric('Baseline reachability')).toBe('44.4%')
+
+    fireEvent.click(guide.getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Last Signal Kit' })).toBeInTheDocument()
+    fireEvent.click(guide.getByRole('button', { name: 'Finish' }))
+    expect(screen.queryByRole('region', { name: 'Guided demo' })).not.toBeInTheDocument()
+    expect(useNetworkStore.getState().original).toBe(project)
+    expect(useNetworkStore.getState().backupBudget).toBe(0)
   })
 })

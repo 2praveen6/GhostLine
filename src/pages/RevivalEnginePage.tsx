@@ -9,11 +9,8 @@ import { Button } from '@/components/common/Button'
 import { Tooltip } from '@/components/common/Tooltip'
 import { NetworkGraph } from '@/components/graph/NetworkGraph'
 import { MetricsDashboard } from '@/components/metrics/MetricsDashboard'
-import {
-  RecoveryCallouts,
-  RecoveryPanel,
-  STOP_REASON_TEXT,
-} from '@/components/simulation/RecoveryPanel'
+import { RecoveryCallouts, RecoveryPanel } from '@/components/simulation/RecoveryPanel'
+import { STOP_REASON_TEXT } from '@/components/simulation/recoveryText'
 
 export function RevivalEnginePage() {
   const original = useNetworkStore((s) => s.original)
@@ -58,6 +55,58 @@ export function RevivalEnginePage() {
         Simulation only. Recommendations use only backup links you marked as permitted. Not a
         guarantee of real-world delivery.
       </p>
+
+      <MetricsDashboard
+        baselineReachability={first ? first.baselineReachability : null}
+        recoveredReachability={first ? first.recoveredReachability : null}
+        newlyReachedNames={newlyReachedNames}
+        averageBaseline={plan.baseline.average}
+        averageRecovered={plan.recovered.average}
+        worstBaseline={plan.baseline.worst}
+        worstRecovered={plan.recovered.worst}
+        worstScenarioLabel={worstLabel}
+        stopReasonText={STOP_REASON_TEXT[plan.stopReason]}
+      />
+
+      <div className="flex flex-wrap gap-2">
+        <Tooltip
+          text={
+            plan.steps.length === 0
+              ? 'Disabled: there are no recommended links to apply.'
+              : 'Activate the recommended backup links. You can undo this.'
+          }
+        >
+          <Button
+            variant="primary"
+            disabled={plan.steps.length === 0}
+            onClick={() => apply(recommendedIds)}
+          >
+            Apply recommendations
+          </Button>
+        </Tooltip>
+        <Tooltip
+          text={
+            history.length === 0
+              ? 'Disabled: nothing has been applied yet.'
+              : 'Revert the most recent application.'
+          }
+        >
+          <Button variant="secondary" disabled={history.length === 0} onClick={undo}>
+            Undo
+          </Button>
+        </Tooltip>
+        <Tooltip
+          text={
+            base === null
+              ? 'Disabled: no recommendations have been applied.'
+              : 'Return to the network from before any recommendation was applied.'
+          }
+        >
+          <Button variant="ghost" disabled={base === null} onClick={reset}>
+            Reset
+          </Button>
+        </Tooltip>
+      </div>
 
       <section className={sectionClass} aria-labelledby="revival-controls">
         <h2 id="revival-controls" className="mb-3 text-lg font-semibold">Controls</h2>
@@ -106,18 +155,6 @@ export function RevivalEnginePage() {
         </fieldset>
       </section>
 
-      <MetricsDashboard
-        baselineReachability={first ? first.baselineReachability : null}
-        recoveredReachability={first ? first.recoveredReachability : null}
-        newlyReachedNames={newlyReachedNames}
-        averageBaseline={plan.baseline.average}
-        averageRecovered={plan.recovered.average}
-        worstBaseline={plan.baseline.worst}
-        worstRecovered={plan.recovered.worst}
-        worstScenarioLabel={worstLabel}
-        stopReasonText={STOP_REASON_TEXT[plan.stopReason]}
-      />
-
       <RecoveryCallouts plan={plan} />
 
       <section className={sectionClass} aria-labelledby="revival-graphs">
@@ -157,46 +194,6 @@ export function RevivalEnginePage() {
           </div>
         </div>
       </section>
-
-      <div className="flex flex-wrap gap-2">
-        <Tooltip
-          text={
-            plan.steps.length === 0
-              ? 'Disabled: there are no recommended links to apply.'
-              : 'Add the recommended backup links to your network. You can undo this.'
-          }
-        >
-          <Button
-            variant="primary"
-            disabled={plan.steps.length === 0}
-            onClick={() => apply(recommendedIds)}
-          >
-            Apply recommendations
-          </Button>
-        </Tooltip>
-        <Tooltip
-          text={
-            history.length === 0
-              ? 'Disabled: nothing has been applied yet.'
-              : 'Revert the most recent application.'
-          }
-        >
-          <Button variant="secondary" disabled={history.length === 0} onClick={undo}>
-            Undo
-          </Button>
-        </Tooltip>
-        <Tooltip
-          text={
-            base === null
-              ? 'Disabled: no recommendations have been applied.'
-              : 'Return to the network from before any recommendation was applied.'
-          }
-        >
-          <Button variant="ghost" disabled={base === null} onClick={reset}>
-            Reset
-          </Button>
-        </Tooltip>
-      </div>
 
       <RecoveryPanel plan={plan} nameOf={nameOf} />
     </div>

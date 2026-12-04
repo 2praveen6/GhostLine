@@ -9,7 +9,7 @@
 
 ## Test inventory
 
-From `npx vitest run` (Vitest 1.6.1): **32 files, 280 tests, all passing**.
+The Vitest suite contains 32 files. The separate Playwright suite runs against the production build.
 
 | File | Covers | Tests |
 |---|---|---|
@@ -19,20 +19,20 @@ From `npx vitest run` (Vitest 1.6.1): **32 files, 280 tests, all passing**.
 | tests/unit/validation.test.ts | `validateNetwork` | 8 |
 | tests/unit/stressTest.test.ts | stress test ranking, `splitCriticality` | 13 |
 | tests/unit/recovery.test.ts | link-budget recovery | 15 |
-| tests/unit/signalKit.test.ts | Last Signal Kit | 19 |
+| tests/unit/signalKit.test.ts | Last Signal Kit | 23 |
 | tests/unit/drills.test.ts | drills | 19 |
 | tests/unit/scenarios.test.ts | built-in scenarios | 16 |
 | tests/unit/revivalScenarios.test.ts | revival scenarios | 2 |
 | tests/unit/jsonIO.test.ts | JSON export/import, limits | 11 |
 | tests/unit/projectStorage.test.ts | project storage | 8 |
 | tests/unit/autosave.test.ts | autosave | 3 |
-| tests/unit/precache.test.ts | precache list | 3 |
+| tests/unit/precache.test.ts | precache list and release version | 4 |
 | tests/unit/serviceWorker.test.ts | `sw.js` in a sandbox | 5 |
 | tests/unit/onlineStatus.test.ts | online status hook | 2 |
-| tests/unit/printView.test.tsx | print view | 4 |
+| tests/unit/printView.test.tsx | print view | 5 |
 | tests/unit/drillPanel.test.tsx | drill panel | 3 |
 | tests/unit/appShell.test.tsx | app shell, navigation | 4 |
-| tests/unit/commandCenter.test.tsx | Command Center | 3 |
+| tests/unit/commandCenter.test.tsx | Command Center and guided recovery | 4 |
 | tests/unit/graphStatus.test.ts | graph node/edge status | 5 |
 | tests/unit/metricsDashboard.test.tsx | metrics dashboard | 4 |
 | tests/unit/networkGraph.test.tsx | network graph component | 4 |
@@ -45,7 +45,13 @@ From `npx vitest run` (Vitest 1.6.1): **32 files, 280 tests, all passing**.
 | tests/properties/recovery.properties.test.ts | recovery invariants | 1 |
 | tests/properties/stressTest.properties.test.ts | stress test invariants | 1 |
 | tests/properties/jsonIO.properties.test.ts | export/import round trip | 1 |
-| **Total** | 32 files | **280** |
+| **Vitest total** | 32 files | **287** |
+
+## Judge walkthrough in Chromium
+
+- The fictional College Department Cascade starts at 18 of 18 members reached. An SMS outage leaves 8 of 18 reached. Three permitted routes recover seven members, taking reachability from 44.4% to 83.3%.
+- Browser tests exercise Apply, Undo, the printed comparison, PDF generation, and restoration of the original project after the demo and a reload.
+- Browser tests also exercise the mobile drawer at 390 px and reload the app offline after the service worker controls the page.
 
 ## Property tests
 
@@ -67,7 +73,7 @@ All use fast-check with `seed: 42`, `numRuns: 100`.
 
 ## Offline check
 
-`tests/unit/serviceWorker.test.ts` runs `public/sw.js` in a sandbox. The latest build wrote `dist/sw-manifest.json` (version `21ca2efa`) listing 8 files: the main JS and CSS, both vendor JS chunks, the React Flow CSS, `/icons/favicon.svg`, `/index.html` and `/manifest.webmanifest`.
+`tests/unit/serviceWorker.test.ts` runs the worker template in a simulated worker environment. Vite embeds the versioned shell manifest from each release in `dist/sw.js`. An update waits for old tabs to close before taking over. The previous worker stays active if the update cannot cache the complete shell.
 
 ## Dependency audit (task 49)
 
@@ -82,7 +88,7 @@ All use fast-check with `seed: 42`, `numRuns: 100`.
   - `@typescript-eslint/*` and `minimatch` (moderate): lint tooling. Fix is typescript-eslint 8.
   - None of these ship in the static bundle. `npm audit fix --force` was not run.
 
-## Latest results (task 49)
+## Dependency-upgrade results (task 49)
 
 - `npm run typecheck`: exit 0, no errors.
 - `npx vitest run`: 32 files, 280 tests passed.
@@ -95,9 +101,7 @@ All use fast-check with `seed: 42`, `numRuns: 100`.
 
 - No undo/redo for graph edits.
 - No minimap. A duplicate `@reactflow/core` copy broke the React Flow `Controls` and `MiniMap`, so the graph uses custom zoom and fit buttons.
-- No Playwright or E2E tests. `@playwright/test` is listed in `package.json` but browsers are not installed and no specs exist.
-- UI tests run in jsdom only.
-- Not verified in a real browser: PWA install and offline behavior, print output, node dragging, screen readers.
+- The OS-level PWA install prompt and screen reader output still need manual verification.
 - Dev-tooling audit findings remain (see above).
 
 ## Accessibility audit (task 39)
@@ -106,4 +110,4 @@ Automated, in jsdom: `tests/unit/contrast.test.ts` (WCAG contrast of theme token
 
 Keyboard model for the graph: React Flow nodes are focusable (`nodesFocusable`), but the People and Connections tables and the node inspector are the supported keyboard path for editing. React Flow's Space (pan) and Backspace/Delete (remove node) shortcuts are disabled so Space activates buttons and deletions go through the store.
 
-Not verifiable in jsdom: screen reader output, real browser focus rendering and `:focus-visible` heuristics, the mobile drawer's `visibility` rule (inside a media query), and keyboard interaction with React Flow nodes (focus, arrow-key moves).
+Playwright exercises mobile drawer focus and visibility. Screen reader output, visual focus styles and React Flow arrow-key moves still need manual verification.

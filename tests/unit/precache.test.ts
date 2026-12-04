@@ -28,4 +28,9 @@ describe('buildPrecacheList', () => {
     expect(a.version).not.toBe(c.version)
     expect(a.version).toMatch(/^[0-9a-f]{8}$/)
   })
+
+  it('changes the version when fixed-path shell files change', () => {
+    expect(buildPrecacheList(['assets/app.js'], ['old shell']).version)
+      .not.toBe(buildPrecacheList(['assets/app.js'], ['new shell']).version)
+  })
 })

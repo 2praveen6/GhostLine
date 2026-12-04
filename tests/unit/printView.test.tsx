@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import css from '../../src/index.css?raw'
 import { PrintView } from '@/components/common/PrintView'
 import { SAMPLE_SCENARIOS } from '@/scenarios'
@@ -37,6 +37,17 @@ describe('PrintView', () => {
       expect(text).toContain(b.toName)
     }
     for (const l of kit.limitations) expect(screen.getByText(l)).toBeInTheDocument()
+  })
+
+  it('keeps coordinators out of the printed critical members table', () => {
+    render(<PrintView kit={kit} />)
+    const coordinatorTable = screen.getByRole('heading', { name: 'Coordinators' }).closest('section')!
+    const memberTable = screen.getByRole('heading', { name: 'Critical members' }).closest('section')!
+    for (const coordinator of kit.coordinators) {
+      expect(within(coordinatorTable).getByRole('cell', { name: coordinator.name })).toBeInTheDocument()
+      expect(within(memberTable).queryByRole('cell', { name: coordinator.name })).toBeNull()
+    }
+    expect(within(memberTable).getAllByRole('row')).toHaveLength(6)
   })
 
   it('renders N/A for null values', () => {

@@ -8,6 +8,7 @@ interface S {
   backupBudget: number
   currentProjectName: string
   hydrating: boolean
+  demoSnapshot?: { v: number } | null
   other: number
 }
 
@@ -44,7 +45,7 @@ describe('startAutosave', () => {
     expect(save.mock.calls[0][0].currentProjectName).toBe('Q')
   })
 
-  it('ignores unrelated state changes and hydration', () => {
+  it('ignores unrelated changes, project loads and demo transitions', () => {
     const store = make()
     const save = vi.fn()
     startAutosave(store, { save })
@@ -52,6 +53,9 @@ describe('startAutosave', () => {
     store.setState({ hydrating: true })
     store.setState({ original: { v: 9 } })
     store.setState({ hydrating: false })
+    store.setState({ demoSnapshot: { v: 9 }, original: { v: 1 } })
+    store.setState({ original: { v: 2 } })
+    store.setState({ demoSnapshot: null, original: { v: 9 } })
     vi.advanceTimersByTime(5000)
     expect(save).not.toHaveBeenCalled()
   })

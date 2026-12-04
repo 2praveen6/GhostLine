@@ -20,7 +20,7 @@ function normalise(name: string): string {
   return '/' + name.replace(/^\.?\/+/, '')
 }
 
-export function buildPrecacheList(fileNames: string[]): PrecacheList {
+export function buildPrecacheList(fileNames: string[], shellContent: readonly string[] = []): PrecacheList {
   const files = Array.from(new Set([...fileNames, ...REQUIRED_SHELL_FILES].map(normalise))).sort()
-  return { version: fnv1a(files.join('\n')), files }
+  return { version: fnv1a(JSON.stringify([files, shellContent])), files }
 }

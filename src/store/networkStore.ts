@@ -24,7 +24,7 @@ import { applyRecoveryPlan, computeRecoveryPlan } from '@/engine/recovery'
 import { buildScenarioOptions, pickScenarios } from './revivalScenarios'
 import { rankCriticalMembers, splitCriticality } from '@/engine/stressTest'
 import { validateNetwork } from '@/engine/validation'
-import { SAMPLE_SCENARIOS } from '@/scenarios'
+import { DEMO_SCENARIO_ID, SAMPLE_SCENARIOS } from '@/scenarios'
 import {
   createProject,
   deleteProject,
@@ -68,6 +68,12 @@ export interface PersistenceState {
   lastSavedAt: string | null
 }
 
+type DemoSnapshot = Pick<
+  NetworkState,
+  'original' | 'failures' | 'selectedScenarioId' | 'backupBudget' | 'selectedScenarioKeys'
+  | 'revivalHistory' | 'revivalBase'
+>
+
 interface NetworkState {
   currentProjectId: string | null
   currentProjectName: string
@@ -90,6 +96,9 @@ interface NetworkState {
   selectedScenarioKeys: string[]
   revivalHistory: Network[]
   revivalBase: Network | null
+  demoSnapshot: DemoSnapshot | null
+  beginDemo: () => void
+  endDemo: () => void
   setBackupBudget: (n: number) => void
   toggleScenarioKey: (key: string) => void
   setScenarioKeys: (keys: string[]) => void
@@ -171,15 +180,16 @@ export const useNetworkStore = create<NetworkState>((set, get) => {
     const s = get()
     const id = s.currentProjectId
     if (!id || s.hydrating) return false
+    const projectData = s.demoSnapshot ?? s
     set({ persistence: { ...s.persistence, status: 'saving', message: null } })
     const existing = await loadProject(id)
     const now = new Date().toISOString()
     const ok = await saveProject({
       id,
       name: s.currentProjectName,
-      network: s.original,
-      failures: s.failures,
-      backupBudget: s.backupBudget,
+      network: projectData.original,
+      failures: projectData.failures,
+      backupBudget: projectData.backupBudget,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     })
@@ -286,6 +296,34 @@ export const useNetworkStore = create<NetworkState>((set, get) => {
   selectedScenarioKeys: ['current'],
   revivalHistory: [],
   revivalBase: null,
+  demoSnapshot: null,
+
+  beginDemo: () => {
+    const state = get()
+    if (state.demoSnapshot) return
+    const {
+      original, failures, selectedScenarioId, backupBudget, selectedScenarioKeys, revivalHistory, revivalBase,
+    } = state
+    set({
+      demoSnapshot: {
+        original, failures, selectedScenarioId, backupBudget, selectedScenarioKeys, revivalHistory, revivalBase,
+      },
+      original: buildScenario(DEMO_SCENARIO_ID),
+      failures: EMPTY_FAILURES,
+      selectedScenarioId: DEMO_SCENARIO_ID,
+      backupBudget: 3,
+      selectedScenarioKeys: ['current'],
+      revivalHistory: [],
+      revivalBase: null,
+    })
+    // Flush edits made just before entering the demo, even if the autosave timer has not fired.
+    void get().saveCurrentProject()
+  },
+
+  endDemo: () => {
+    const snapshot = get().demoSnapshot
+    if (snapshot) set({ ...snapshot, demoSnapshot: null })
+  },
 
   setBackupBudget: (n) =>
     set({ backupBudget: Number.isFinite(n) ? Math.min(500, Math.max(0, Math.floor(n))) : 0 }),
@@ -509,14 +547,15 @@ export function useRecoveryPlan(): RecoveryPlan {
 }
 
 export function useSignalKit(): SignalKit {
-  const original = useNetworkStore((s) => s.original)
+  const network = useNetworkStore((s) =>
+    s.demoSnapshot && s.revivalHistory.length > 0 ? s.revivalHistory[0] : s.original,
+  )
   const failures = useNetworkStore((s) => s.failures)
   const budget = useNetworkStore((s) => s.backupBudget)
   const keys = useNetworkStore((s) => s.selectedScenarioKeys)
-  const options = useScenarioOptions()
   return useMemo(
-    () => buildSignalKit(original, failures, budget, pickScenarios(options, keys), new Date()),
-    [original, failures, budget, options, keys],
+    () => buildSignalKit(network, failures, budget, pickScenarios(buildScenarioOptions(network, failures), keys), new Date()),
+    [network, failures, budget, keys],
   )
 }
 

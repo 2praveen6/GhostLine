@@ -11,6 +11,8 @@ import { DemoGuide } from '@/components/layout/DemoGuide'
 import { PageHeader } from '@/components/common/PageHeader'
 import { NAV_ITEMS } from '@/components/layout/nav'
 import type { PageId } from '@/components/layout/nav'
+import { useDemoStore } from '@/store/demoStore'
+import { useNetworkStore } from '@/store/networkStore'
 
 function PageBody({ page, onNavigate }: { page: PageId; onNavigate: (id: PageId) => void }) {
   switch (page) {
@@ -33,9 +35,25 @@ function PageBody({ page, onNavigate }: { page: PageId; onNavigate: (id: PageId)
 
 export default function App() {
   const [page, setPage] = useState<PageId>('command')
+  const endDemo = (): void => {
+    useNetworkStore.getState().endDemo()
+    useDemoStore.getState().exit()
+  }
+  const navigateFromSidebar = (target: PageId): void => {
+    if (useDemoStore.getState().active) endDemo()
+    setPage(target)
+  }
+  const closeDemo = (): void => {
+    endDemo()
+    setPage('command')
+  }
   const item = NAV_ITEMS.find((n) => n.id === page) ?? NAV_ITEMS[0]
   return (
-    <AppShell active={page} onNavigate={setPage} banner={<DemoGuide onNavigate={setPage} />}>
+    <AppShell
+      active={page}
+      onNavigate={navigateFromSidebar}
+      banner={<DemoGuide onNavigate={setPage} onExit={closeDemo} />}
+    >
       {page !== 'command' && <PageHeader title={item.label} subtitle={item.subtitle} />}
       <PageBody page={page} onNavigate={setPage} />
     </AppShell>
